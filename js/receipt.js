@@ -5,11 +5,15 @@ import { guessType } from './types.js';
 const NOT_ITEM = /(sous[- ]?total|total|t\.?v\.?a|tva|carte|\bcb\b|visa|mastercard|esp[eè]ces|rendu|monnaie|remise|r[eé]duction|fid[eé]lit|avantage|cagnotte|ticket|caisse|merci|siret|t[eé]l[eé]?phone|\btel\b|date|heure|\bqt[eé]\b|montant|avoir|bon d.achat|a payer|à payer|net a|paiement|sans contact|client|magasin|horaires|www\.|http|transaction|terminal|autoris|nombre d.articles|articles?\s*:|vente|n[o°]\s*\d|euros?\s*$)/i;
 const NON_FOOD = /(sac|lessive|papier|essuie|mouchoir|dentifrice|shampo|gel douche|savon|eponge|liquide vaisselle|javel|piles?|ampoule|sopalin|deodorant|rasoir|couche|litiere|consigne)/;
 const num = s => parseFloat(String(s).replace(',', '.'));
-const PRICE_END = /(-?\d{1,4}[.,]\d{2})\s*(?:€|eur)?\s*[A-Z*]{0,2}\s*$/i;
+// le prix en fin de ligne, suivi parfois du code TVA (« A », « 11 », « 5,5 % »…) ou de bruit de lecture (« 1! », « 3} ») ;
+// la lecture colle souvent le code au prix (« 2,351 » = 2,35 + code 1) : on ne garde que 2 décimales
+const PRICE_END = /(-?\d{1,4})[.,:](\d{2})\d{0,3}\s*(?:€|eur|e)?\s*(?:[A-Z*]{1,2}|\d{1,2}(?:[.,]\d)?\s*%?|[^\w\s]{1,2}|\d{1,3}[^\w\s]?)?\s*$/i;
+const ONLY_PRICE = /^(?:€\s*)?-?\d{1,4}[.,:]\d{2}\d{0,3}\s*(?:€|eur)?\s*(?:[A-Z*]{1,2}|\d{1,3})?\s*[^\w\s]?$/i;
 
 function cleanName(raw) {
   let n = raw.replace(/^[\d\s*#.-]{4,}/, '').replace(/[*#_|]+/g, ' ').replace(/\s+/g, ' ').trim();
-  n = n.toLowerCase(); return n ? n[0].toUpperCase() + n.slice(1) : n;
+  // « demi -ecreme » -> « demi-ecreme » ; la marque « U » (Super U) collée à la fin ne sert à rien
+  n = n.toLowerCase().replace(/(\w) -(\w)/g, '$1-$2').replace(/\s+[uy]$/, '').replace(/\s+[uy]\s+(?=\d)/, ' '); return n ? n[0].toUpperCase() + n.slice(1) : n;
 }
 // quantité lue dans le nom : 1L, 50CL, 500G, 1,5KG, X4, 6X…
 export function sizeFromName(n) {
@@ -18,10 +22,16 @@ export function sizeFromName(n) {
   const pack = n.match(/\b[x×](\d{1,2})\b/i) || n.match(/\b(\d{1,2})\s*[x×]\s*\d/i);
   return { size: m ? { qty: num(m[1]), unit: m[2].toLowerCase() } : null, pack: pack ? parseInt(pack[1]) : null };
 }
-export const stripSize = n => n.replace(/\b\d{1,2}\s*(tr|tranches?)\b/ig, ' ').replace(/(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)\b/ig, ' ').replace(/\b[x×]\d{1,2}\b/ig, ' ').replace(/\b\d{1,2}\s*[x×]\s*\d+\w*/ig, ' ').replace(/\s+/g, ' ').trim();
+export const stripSize = n => n.replace(/\b\d{1,2}\s*(tr|tranches?)\b/ig, ' ').replace(/\s(tr|tranches?)$/i, ' ').replace(/(\d+(?:[.,]\d+)?)\s*(kg|g|l|cl|ml)\b/ig, ' ').replace(/\b[x×]\d{1,2}\b/ig, ' ').replace(/\b\d{1,2}\s*[x×]\s*\d+\w*/ig, ' ').replace(/\s+/g, ' ').trim();
 
 export function parseReceipt(text) {
-  const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g, '$1$2$3').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const raw = String(text || '').split(/\r?\n/).map(l => l.replace(/(\d)\s*([.,])\s*(\d{2})(?!\d)/g, '$1$2$3').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  // un nom seul suivi d'une ligne avec juste le prix (ticket penché, colonnes lues à part) : on les recolle
+  const lines = [];
+  for (let i = 0; i < raw.length; i++) {
+    const l = raw[i], nx = raw[i + 1];
+    if (nx && ONLY_PRICE.test(nx) && !PRICE_END.test(l) && (l.match(/[a-zà-ü]/gi) || []).length >= 3 && !NOT_ITEM.test(l)) { lines.push(l + ' ' + nx); i++; } else lines.push(l);
+  }
   const out = []; let pending = null; // ligne « 2 x 1,35 » en attente de son article
   const attach = (item, c) => { item.count = c.count; };
   for (const l of lines) {
@@ -36,7 +46,7 @@ export function parseReceipt(text) {
     if (w && (l.replace(/kg|eur|€|x/gi, '').match(/[a-zà-ü]/gi) || []).length <= 2 && /[x×*]|€\s*\/|\/\s*kg/i.test(l)) { if (out.length) out[out.length - 1].weightKg = num(w[1]); continue; }
     if (NOT_ITEM.test(l)) continue;
     const pm = l.match(PRICE_END); if (!pm) continue;
-    const price = num(pm[1]); if (!(price > 0) || price > 300) continue;
+    const price = num(pm[1] + '.' + pm[2]); if (!(price > 0) || price > 300) continue;
     const raw = l.slice(0, pm.index).trim(); if ((raw.match(/[a-zà-ü]/gi) || []).length < 3) continue;
     const item = { raw: l, name: cleanName(raw), price };
     if (pending && Math.abs(price - pending.total) < 0.02) { attach(item, pending); pending = null; }

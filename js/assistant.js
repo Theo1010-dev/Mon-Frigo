@@ -31,6 +31,7 @@ const STARTERS = ['On mange quoi ce soir ?', 'Qu’est-ce qui va périmer ?', 'U
 const BOT = 'Frigo';
 const later = fn => () => { closeChat(); setTimeout(fn, 260); };
 let sheet = null, feed = null;
+let micFails = 0;   // la dictée intégrée est restée bloquée : au bout de 2 fois, on passe direct au micro du clavier
 const closeChat = () => sheet && sheet.close();
 
 // ---------- briques de réponse ----------
@@ -667,29 +668,45 @@ export function openAssistant(question) {
   const keyboardMic = why => { inp.focus(); reply([why ? P(why) : null, P(why ? 'Sinon, touche le ' : 'Pour parler, touche le ', B('micro de ton clavier'), kbWhere, ' et parle : ta question s’écrit toute seule. Ça marche sur tous les téléphones.')]); };
   const MIC_ERR = {
     'not-allowed': IOS ? 'Sur iPhone, la dictée intégrée à l’appli n’est pas toujours permise.' : 'Le micro est bloqué pour Mon Frigo. Pour l’autoriser : dans Chrome, ⋮ → Paramètres → Paramètres des sites → Micro, puis autorise theo1010-dev.github.io.',
-    'no-speech': 'Je n’ai rien entendu 🤔 Touche le micro, attends qu’il devienne rouge, puis parle.', network: 'La dictée intégrée a besoin d’internet.', 'audio-capture': 'Je ne trouve pas de micro sur ce téléphone.',
+    'no-speech': 'Je n’ai rien entendu 🤔 Touche le micro, attends qu’il devienne orange, puis parle.', network: 'La dictée intégrée a besoin d’internet.', 'audio-capture': 'Je ne trouve pas de micro sur ce téléphone.',
+    stuck: 'La dictée de Chrome ne démarre pas sur ce téléphone. Souvent, c’est l’appli Google qui n’a pas le droit d’utiliser le micro : Paramètres du téléphone → Applis → Google → Autorisations → Micro.',
     other: 'La dictée intégrée n’a pas marché.' };
   MIC_ERR['service-not-allowed'] = MIC_ERR['not-allowed'];
-  let rec = null;
+  // une écoute à la fois ; « stop » la termine quoi qu'il arrive (sur certains téléphones, le moteur ne prévient jamais qu'il a fini)
+  let listening = null;
   const mic = h('button', { type: 'button', class: 'btn soft chat-mic', 'aria-label': 'Parler', onclick: () => {
-    if (rec) { try { rec.stop(); } catch {} return; }   // deuxième appui : on arrête d'écouter
-    if (!SR) { keyboardMic(); return; }
+    if (listening) { listening.tapAgain(); return; }   // deuxième appui : on arrête tout de suite
+    if (!SR || micFails >= 2) { keyboardMic(SR && micFails >= 2 ? MIC_ERR.stuck : null); return; }
     if (!navigator.onLine) { keyboardMic(MIC_ERR.network); return; }
-    const ph = inp.placeholder; let heard = '', err = null;
-    const done = () => { mic.classList.remove('on'); mic.setAttribute('aria-label', 'Parler'); inp.placeholder = ph; rec = null; };
+    const ph = inp.placeholder; let heard = '', err = null, started = false, ended = false, timer = 0, r = null;
+    const wait = ms => { clearTimeout(timer); timer = setTimeout(() => stop(started ? (heard ? null : 'no-speech') : 'stuck'), ms); };
+    const stop = why => {
+      if (ended) return; ended = true; clearTimeout(timer); listening = null;
+      mic.classList.remove('on'); mic.setAttribute('aria-label', 'Parler'); inp.placeholder = ph;
+      if (r) { r.onstart = r.onaudiostart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} }
+      const q = heard.trim();
+      if (q) { micFails = 0; inp.value = ''; ask(q, { voice: true }); return; }
+      if (why === 'cancel' || why === 'aborted') return;
+      if (why === 'stuck') micFails++;
+      keyboardMic(MIC_ERR[why] || MIC_ERR.other);
+    };
+    listening = { tapAgain: () => stop(heard ? null : started ? 'cancel' : 'stuck'), cancel: () => { heard = ''; stop('cancel'); } };
+    mic.classList.add('on'); mic.setAttribute('aria-label', 'Arrêter l’écoute'); inp.value = ''; inp.placeholder = 'Je t’écoute…'; haptic(8);
     try {
-      rec = new SR(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
-      rec.onresult = e => { heard = [...e.results].map(x => x[0].transcript).join(''); inp.value = heard; };
-      rec.onerror = e => { err = e.error || 'other'; };
-      rec.onend = () => { done(); const q = heard.trim(); if (q) { inp.value = ''; ask(q, { voice: true }); } else if (err && err !== 'aborted') keyboardMic(MIC_ERR[err] || MIC_ERR.other); };
-      rec.start(); mic.classList.add('on'); mic.setAttribute('aria-label', 'Arrêter l’écoute'); inp.value = ''; inp.placeholder = 'Je t’écoute…'; haptic(8);
-    } catch { done(); keyboardMic(MIC_ERR.other); }
+      try { speechSynthesis.cancel(); } catch {}
+      r = new SR(); r.lang = 'fr-FR'; r.interimResults = micFails === 0; r.maxAlternatives = 1; r.continuous = false;   // 2e essai sans texte en direct : certains moteurs Android ne le gèrent pas
+      r.onstart = r.onaudiostart = () => { if (!started) { started = true; wait(10000); } };
+      r.onresult = e => { started = true; heard = [...e.results].map(x => x[0].transcript).join(''); inp.value = heard; wait(e.results[e.results.length - 1].isFinal ? 1500 : 6000); };
+      r.onerror = e => { err = e.error || 'other'; };
+      r.onend = () => stop(heard ? null : err || 'no-speech');
+      r.start(); wait(4000);   // pas de signe de vie en 4 s : le moteur est bloqué
+    } catch { stop('other'); }
   } }, icon('mic', 22));
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   sheet = openSheet({ title: `${BOT}, ton assistant`, size: 'tall', content: h('div', { class: 'chat-wrap' }, h('p', { class: 'chat-note' }, icon('info', 14), 'Tout reste sur ton téléphone.'), feed),
     footer: h('div', { class: 'chat-bar' }, mic, inp, h('button', { type: 'button', class: 'btn primary chat-send', 'aria-label': 'Envoyer', onclick: send }, icon('right', 22))),
     headerRight: LOG.length > 1 ? h('button', { type: 'button', class: 'btn link sm', onclick: () => { LOG.length = 0; CTX = { kind: null, text: '', offset: 0, last: null }; FOCUS = { recs: [], id: null }; LOG.push(bubble('bot', R.hello())); clear(feed); feed.append(...LOG); } }, 'Effacer') : null,
-    onClose: () => { if (rec) { try { rec.abort(); } catch {} } try { speechSynthesis.cancel(); } catch {} feed = null; sheet = null; } });
+    onClose: () => { if (listening) listening.cancel(); try { speechSynthesis.cancel(); } catch {} feed = null; sheet = null; } });
   setTimeout(() => { const last = feed && feed.lastChild; if (last) last.scrollIntoView({ block: 'end' }); }, 60);
   if (question) setTimeout(() => ask(question), 200);
 }

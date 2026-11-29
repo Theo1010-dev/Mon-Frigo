@@ -13,21 +13,21 @@ const kb = S.kb;
 // ---------- planning ----------
 // « · il faut un four » à côté d'une recette grisée faute d'appareil
 const lockTxt = r => { const m = r.custom ? [] : missingEquip(r, S.data.prefs); return m.length ? ' · ' + lockText(r, S.data.prefs).replace(/^I/, 'i') : ''; };
-const FREE_IDEAS = ['Restes', 'Restaurant', 'Chez des amis', 'Plat préparé', 'Livraison', 'Sandwich', 'Pizza', 'Raclette', 'Barbecue', 'Je saute ce repas'];
+// les repas « hors cuisine » proposés en un toucher (le reste s'écrit à la main)
+const STARTERS = ['Resto', 'Restes', 'Mange dehors', 'Pique-nique'];
 
 function openFreeMeal(date, slot, current) {
   const e = current || {}; let serv = e.serv || S.data.prefs.people || 2;
   const inp = h('input', { class: 'input', placeholder: 'Ex. pizza maison, resto, restes…', value: e.note || '', 'aria-label': 'Nom du repas', maxlength: '60' });
   const s = openSheet({ title: `${dayName(date)} ${slot === 'lunch' ? 'midi' : 'soir'}`, size: 'small',
     content: h('div', { class: 'form' }, h('p', { class: 'muted' }, 'Un repas sans recette : il apparaît dans ta semaine, sans toucher au stock ni aux courses.'), field('Repas', inp),
-      h('div', { class: 'chips wrap' }, FREE_IDEAS.map(t => h('button', { type: 'button', class: 'chip', onclick: () => { inp.value = t; inp.focus(); } }, t))),
+      h('div', { class: 'chips wrap' }, STARTERS.map(t => h('button', { type: 'button', class: 'chip', onclick: () => { inp.value = t; inp.focus(); } }, t))),
       h('div', { class: 'field' }, h('span', { class: 'lab' }, 'Pour'), stepper(serv, { min: 1, max: 12, fmt: v => `${v} personne${v > 1 ? 's' : ''}`, onChange: v => { serv = v; } }))),
     footer: btn('Enregistrer', { class: 'btn primary block', onclick: () => { const v = inp.value.trim(); if (!v) { toast('Écris le nom du repas'); inp.focus(); return; } A.planSetFree(date, slot, v, serv); toast(`Ajouté à ta semaine : ${v}`); s.close(); } }) });
   setTimeout(() => !e.note && inp.focus(), 300);
 }
 
 // ajout express : on tape n'importe quel plat (Entrée = c'est planifié), ou un raccourci, ou une recette de l'app
-const STARTERS = ['Restes', 'Resto', 'Pizza', 'Raclette', 'Sandwich', 'Plat préparé'];
 
 export function openQuickMeal(date, slot) {
   const serv = S.data.prefs.people || 2, plan = S.data.plan;
@@ -44,10 +44,10 @@ export function openQuickMeal(date, slot) {
     clear(sug); const q = inp.value.trim(), qn = norm(q);
     if (!q) {
       const left = S.data.stock.filter(x => x.unit === 'portion' && x.name.startsWith('Reste'));
-      const mine = myDishes(plan, 10).map(x => x.name), seen = new Set(mine.map(norm));
-      const ideas = [...mine, ...STARTERS.filter(x => !seen.has(norm(x)))].slice(0, Math.max(6, mine.length));
+      const quick = new Set(STARTERS.map(norm)), mine = myDishes(plan, 10).map(x => x.name).filter(n => !quick.has(norm(n)));
       if (left.length) sug.append(h('span', { class: 'lab' }, 'Tes restes'), h('div', { class: 'chips wrap qp-ideas' }, left.map(l => chip(`🥡 ${l.name.replace(/^Reste : /, '')}`, false, () => add({ note: l.name, leftover: l.id }, l.name)))));
-      sug.append(h('span', { class: 'lab' }, mine.length ? 'Tes plats habituels' : 'En un toucher'), h('div', { class: 'chips wrap qp-ideas' }, ideas.map(n => chip(`${dishEmoji(n)} ${n}`, false, () => add({ note: n }, n)))));
+      sug.append(h('span', { class: 'lab' }, 'En un toucher'), h('div', { class: 'chips wrap qp-ideas' }, STARTERS.map(n => chip(`${dishEmoji(n)} ${n}`, false, () => add({ note: n }, n)))));
+      if (mine.length) sug.append(h('span', { class: 'lab' }, 'Tes plats habituels'), h('div', { class: 'chips wrap qp-ideas' }, mine.map(n => chip(`${dishEmoji(n)} ${n}`, false, () => add({ note: n }, n)))));
       return;
     }
     const recs = search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)).slice(0, 5), exact = recs.find(r => norm(r.t) === qn);

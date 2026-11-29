@@ -126,6 +126,9 @@ with sync_playwright() as p:
 
     @step('Courses : cocher, ranger dans le stock avec zone et date')
     def _():
+        # le dimanche, la semaine n'a plus qu'un repas à compléter : on s'assure d'avoir 2 produits à cocher
+        if pg.locator('.shop-item:not(.done)').count() < 2:
+            pg.click('.fab'); pg.wait_for_timeout(300); sheet().locator('input').first.fill('Riz'); sheet().get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(400)
         shop = D()['shop']; qty = lambda nm: sum(x['qty'] for x in D()['stock'] if x['name'] == nm)
         pg.locator('.shop-item .cb').nth(0).click(); pg.wait_for_timeout(150); pg.locator('.shop-item:not(.done) .cb').first.click(); pg.wait_for_timeout(300)
         picked = [x for x in D()['shop'] if x['done']]; before = {x['name']: qty(x['name']) for x in picked}
@@ -296,10 +299,10 @@ with sync_playwright() as p:
 
     @step('Produit inconnu typé « fromage » : utilisé comme remplaçant dans les recettes')
     def _():
-        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('#as-name').fill('Fromage du marché de Montaigu'); pg.wait_for_timeout(400)
+        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('#as-name').fill('Fromage du marché du coin'); pg.wait_for_timeout(400)
         assert s.locator('.assoc-sel').input_value() == 'type:fromage', s.locator('.assoc-sel').input_value()
         s.locator('#as-qty').fill('1'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
-        it = [x for x in D()['stock'] if x['name'] == 'Fromage du marché de Montaigu'][0]; assert it['ing'].startswith('c-'), it
+        it = [x for x in D()['stock'] if x['name'] == 'Fromage du marché du coin'][0]; assert it['ing'].startswith('c-'), it
         for x in D()['stock']:
             if x['ing'] in ('emmental', 'fromage-rape', 'parmesan'): pass
         tab('recipes'); pg.fill('input[aria-label="Rechercher une recette"]', 'omelette au fromage'); pg.wait_for_timeout(400)
@@ -375,6 +378,16 @@ with sync_playwright() as p:
         assert any('lait' in n for n in names) and any('caprice' in n for n in names), names
         sheet().locator('.sheet-foot .btn.primary').click(); pg.wait_for_timeout(500)
         st = {x['name'].lower(): x for x in D()['stock']}; assert any('caprice' in k for k in st) and any('courgettes' == k and v['qty'] == 812 for k, v in st.items()), list(st)[:12]
+
+    @step('Ticket : vraie photo (petit dans le cadre, ombre, codes TVA en chiffres façon Super U)')
+    def _():
+        close_sheets(); tab('stock'); pg.get_by_role('button', name='Scanner un ticket de caisse').click(); pg.wait_for_timeout(400)
+        with pg.expect_file_chooser() as fc: pg.get_by_role('button', name='Choisir une photo').click()
+        fc.value.set_files(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'ticket-photo.jpg'))
+        pg.wait_for_selector('.sheet.open .rr', timeout=120000)
+        names = pg.evaluate("[...document.querySelectorAll('.sheet.open .rr input[aria-label=Nom]')].map(x => x.value.toLowerCase())")
+        assert len(names) >= 6 and any('coquillettes' in n for n in names) and any('bananes' in n for n in names), names
+        close_sheets()
 
     @step('Ticket : coller le texte')
     def _():
@@ -734,8 +747,8 @@ with sync_playwright() as p:
     @step('Assistant : micro (dictée simulée, erreurs), suite de conversation, menu, mode cuisine expliqué, ingrédient remplacé')
     def _():
         FAKE = """(mode) => { window.__spoken = []; try { window.speechSynthesis.speak = u => window.__spoken.push(u.text); } catch (e) {}
-          window.SpeechRecognition = class { start() { setTimeout(() => { if (mode === 'ok') { this.onresult && this.onresult({ results: [[{ transcript: 'on mange quoi ce soir' }]] }); this.onend && this.onend(); }
-            else { this.onerror && this.onerror({ error: mode }); this.onend && this.onend(); } }, 120); } stop() { this.onend && this.onend(); } abort() {} }; }"""
+          window.SpeechRecognition = class { start() { if (mode === 'stuck') return; setTimeout(() => { if (mode === 'ok') { this.onresult && this.onresult({ results: [[{ transcript: 'on mange quoi ce soir' }]] }); this.onend && this.onend(); }
+            else { this.onerror && this.onerror({ error: mode }); this.onend && this.onend(); } }, 120); } stop() { if (mode !== 'stuck') this.onend && this.onend(); } abort() {} }; }"""
         close_sheets(); tab('home'); pg.evaluate(FAKE, 'ok')
         pg.get_by_role('button', name='Demander à mon assistant').click(); pg.wait_for_timeout(500)
         sheet().get_by_role('button', name='Parler').click(); pg.wait_for_timeout(900)
@@ -753,6 +766,12 @@ with sync_playwright() as p:
         assert 'Il n’y en avait que' in say('la cinquième'), 'hors liste'
         pg.evaluate(FAKE, 'not-allowed'); close_sheets(); pg.get_by_role('button', name='Demander à mon assistant').click(); pg.wait_for_timeout(500)
         sheet().get_by_role('button', name='Parler').click(); pg.wait_for_timeout(700); assert 'micro de ton clavier' in sheet().locator('.msg.bot').last.inner_text(), 'micro bloqué'
+        # moteur de dictée bloqué (certains Android) : le 2e appui remet le bouton, et au bout de 4 s il se remet tout seul
+        pg.evaluate(FAKE, 'stuck'); close_sheets(); pg.get_by_role('button', name='Demander à mon assistant').click(); pg.wait_for_timeout(500)
+        micb = sheet().locator('.chat-mic'); micb.click(); pg.wait_for_timeout(300); assert 'on' in micb.get_attribute('class'), 'micro allumé'
+        micb.dispatch_event('click'); pg.wait_for_timeout(300); assert 'on' not in micb.get_attribute('class') and 'micro de ton clavier' in sheet().locator('.msg.bot').last.inner_text(), 'deuxième appui = arrêt'
+        micb.click(); pg.wait_for_timeout(4500); assert 'on' not in micb.get_attribute('class') and 'ne démarre pas' in sheet().locator('.msg.bot').last.inner_text(), 'arrêt tout seul'
+        n0 = sheet().locator('.msg.bot').count(); micb.click(); pg.wait_for_timeout(400); assert 'on' not in micb.get_attribute('class') and sheet().locator('.msg.bot').count() == n0 + 1, 'ensuite : micro du clavier direct'
         close_sheets(); tab('recipes'); pg.locator('.view input').first.fill('carbonara'); pg.wait_for_timeout(600)
         pg.locator('.rec', has_text='Pâtes carbonara').first.click(); pg.wait_for_timeout(600); sheet().get_by_role('button', name='Cuisiner').click(); pg.wait_for_timeout(600)
         sheet().get_by_role('button', name='🤔 Je ne comprends pas').click(); pg.wait_for_timeout(300)

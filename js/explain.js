@@ -93,7 +93,10 @@ export function stepIngredients(r, text, serv, kb) {
     // le nom, son premier mot, et les autres noms en entier (« sucre vanillé » ne doit pas faire croire qu'on parle du sucre)
     const n = norm(k.n).replace(/['’-]/g, ' '), keys = [n, n.split(' ')[0], ...(k.al || []).map(x => norm(x).replace(/['’-]/g, ' '))].filter(x => x.length >= 3).map(x => x.replace(/[sx]$/, ''));
     const said = keys.some(x => [' ', 's ', 'x '].some(e => t.includes(' ' + x + e))) || (meat && k.role === 'meat') || (fish && k.role === 'fish');
-    if (said) out.push([k.n, fmtQty(q, u)]);
+    if (!said) continue;
+    // « la moitié de la tomate », « le reste du sucre » : la bonne part, pas toute la quantité
+    const part = w => keys.some(x => new RegExp(` ${w} (de la |du |des |de l |d )?${x}[sx]? `).test(t));
+    out.push([k.n, part('moitie') ? `${fmtQty(q / 2, u)} (la moitié)` : part('reste') ? 'le reste' : fmtQty(q, u)]);
   }
   return out;
 }

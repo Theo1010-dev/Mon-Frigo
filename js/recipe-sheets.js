@@ -117,18 +117,24 @@ export function openCook(rid, serv, { resume } = {}) {
     clear(prog); for (let i = 0; i < total; i++) prog.append(h('i', { class: i <= c.step ? 'on' : '' })); prog.setAttribute('aria-label', `Étape ${c.step + 1} sur ${total}`); prog.setAttribute('aria-valuenow', String(c.step + 1)); prog.setAttribute('aria-valuemax', String(total));
     stepBox.append(h('div', { class: 'step-num' }, `Étape ${c.step + 1} sur ${total}`), h('p', { class: 'step-text' }, txt));
     for (const x of swaps) if (x.tip && STEP_KEY[x.k] && STEP_KEY[x.k].test(txt)) stepBox.append(h('p', { class: 'swap-note' }, icon('swap', 16), h('span', null, x.tip)));
-    const det = detectTimers(txt); if (det.length) stepBox.append(h('div', { class: 'chips wrap' }, det.map(d => btn(`Minuteur ${d.label}`, { class: 'chip timer', onclick: () => addTimer(d.sec, d.label) }, 'timer'))));
-    // « Je ne comprends pas » et « C'est bon quand ? » : l'étape en plus simple, et à quoi ça ressemble quand c'est bon
-    const ex = explainStep(r, c.step, serv, kb), help = h('div', { class: 'step-help', hidden: '' }), cuesBox = h('div', { class: 'step-help', hidden: '' });
-    const toggle = (box, other, chipEl) => { box.hidden = !box.hidden; other.hidden = true; for (const b of stepBox.querySelectorAll('.step-asks .chip')) b.classList.toggle('on', b === chipEl && !box.hidden); haptic(5); if (!box.hidden) requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
+    // ce qu'il faut pour cette étape, avec les quantités (pas besoin d'ouvrir toute la liste)
+    const ex = explainStep(r, c.step, serv, kb);
+    if (ex.ings.length) stepBox.append(h('p', { class: 'step-ings' }, ex.ings.map(([n, q], i) => [i ? ' · ' : '', h('span', { class: 'strong' }, n), q ? ' ' + q.replace(/ /g, '\u00a0') : ''])));
+    // un minuteur seulement si l'étape a un temps ; sinon, « ⏱ Minuteur » sur demande. Puis « Je ne comprends pas » et « C'est bon quand ? »
+    const det = detectTimers(txt), help = h('div', { class: 'step-help', hidden: '' }), cuesBox = h('div', { class: 'step-help', hidden: '' }), pick = h('div', { class: 'step-help timer-pick', hidden: '' });
+    const panels = [help, cuesBox, pick];
+    const toggle = (box, chipEl) => { const open = box.hidden; for (const p of panels) p.hidden = p !== box || !open; for (const b of stepBox.querySelectorAll('.step-asks .chip')) b.classList.toggle('on', b === chipEl && open); haptic(5); if (open) requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest', behavior: 'smooth' })); };
     help.append(...stepHelp(ex)); cuesBox.append(...ex.cues.map(x => h('p', null, ...rich(x))));
-    const askHelp = chip('🤔 Je ne comprends pas', false, e => toggle(help, cuesBox, e.currentTarget)), askCues = ex.cues.length ? chip('👀 C’est bon quand ?', false, e => toggle(cuesBox, help, e.currentTarget)) : null;
-    stepBox.append(h('div', { class: 'chips wrap step-asks' }, askHelp, askCues), help, cuesBox);
+    pick.append(h('span', { class: 'sh-t' }, 'Combien de temps ?'), h('div', { class: 'chips wrap' }, [1, 3, 5, 10, 15, 20, 30, 45].map(m => chip(`${m} min`, false, () => { addTimer(m * 60, `${m} min`); toggle(pick); }))));
+    const timerChips = det.map(d => btn(`Minuteur ${d.label}`, { class: 'chip timer', onclick: () => addTimer(d.sec, d.label) }, 'timer'));
+    const askHelp = chip('🤔 Je ne comprends pas', false, e => toggle(help, e.currentTarget)), askCues = ex.cues.length ? chip('👀 C’est bon quand ?', false, e => toggle(cuesBox, e.currentTarget)) : null;
+    const askTimer = det.length ? null : btn('Minuteur', { class: 'chip', onclick: e => toggle(pick, e.currentTarget) }, 'timer');
+    stepBox.append(h('div', { class: 'chips wrap step-asks' }, timerChips, askHelp, askCues, askTimer), help, cuesBox, pick);
     prevBtn.disabled = c.step === 0; clear(nextBtn); nextBtn.append(c.step === total - 1 ? 'Terminer 🎉' : 'Étape suivante');
   }
   function drawTimers() {
     clear(timersBox); for (const t of c.timers) { const left = (t.end - Date.now()) / 1000; timersBox.append(h('div', { class: 'timer-pill' + (left <= 0 ? ' done' : '') }, icon('timer', 16), h('span', { class: 'strong' }, left <= 0 ? 'Terminé !' : fmtClock(left)), h('span', { class: 'muted sm' }, t.label), h('button', { type: 'button', class: 'x', 'aria-label': 'Supprimer le minuteur', onclick: () => { c.timers = c.timers.filter(x => x.id !== t.id); save(); drawTimers(); } }, icon('x', 14)))); }
-    if (!c.timers.length) timersBox.append(h('div', { class: 'row gap wrap quick-timers' }, [1, 5, 10, 15].map(m => btn(`${m} min`, { class: 'chip', onclick: () => addTimer(m * 60, `${m} min`) }, 'timer'))));
+    timersBox.hidden = !c.timers.length;
   }
   function tick() { let ch = false; for (const t of c.timers) if (!t.fired && t.end <= Date.now()) { t.fired = true; ch = true; beep(); try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch {} toast(`⏱ Minuteur « ${t.label} » terminé`, { ms: 8000 }); } if (ch) save(); if (c.timers.length) drawTimers(); }
   const iv = setInterval(tick, 500);
@@ -176,7 +182,7 @@ export function openHistoryEntry(id) {
 
 // ---------- recette personnelle ----------
 // ce qu'on peut choisir pour sa recette, comme pour celles du catalogue : icône, moment, type de plat, cuisine, appareils, difficulté
-const RECIPE_EMOJIS = ['🍝', '🍕', '🍔', '🌮', '🌯', '🥪', '🥗', '🍲', '🥘', '🍛', '🍜', '🍣', '🍱', '🥟', '🍚', '🍙', '🥣', '🍳', '🥚', '🥞', '🧇', '🥐', '🥖', '🧀', '🥩', '🍗', '🍖', '🥓', '🐟', '🦐', '🍤',
+const RECIPE_EMOJIS = ['🍝', '🍕', '🍔', '🌮', '🌯', '🥪', '🥗', '🍲', '🥘', '🍛', '🍜', '🍣', '🍱', '🥟', '🥙', '🫕', '🍚', '🍙', '🥣', '🍳', '🥚', '🥞', '🧇', '🥐', '🥖', '🧀', '🥩', '🍗', '🍖', '🥓', '🐟', '🦐', '🍤',
   '🥦', '🥕', '🍆', '🍄', '🥔', '🌽', '🍅', '🧅', '🥑', '🍰', '🎂', '🧁', '🍪', '🍩', '🍫', '🍮', '🍨', '🥧', '🍎', '🍌', '🍓', '🍒', '🍋', '🍑', '🥥', '🥜', '☕', '🍹', '🍷'];
 const MOMENTS_EDIT = [['🥐 Petit-déj', ['Petit-déjeuner']], ['🥗 Entrée', ['Entrée']], ['🍽️ Plat', ['Déjeuner', 'Dîner']], ['🍰 Dessert', ['Dessert']], ['🍪 Goûter', ['Goûter']], ['🥂 Apéro', ['Apéritif']]];
 const LEVELS = ['Facile', 'Intermédiaire', 'Difficile'];

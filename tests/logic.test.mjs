@@ -10,6 +10,7 @@ import { know, knowNear, convert as kconvert, KNOW_WORDS } from '../js/know.js';
 import { missingEquip, EQUIP, equipPlan, lockText } from '../js/recipes.js';
 import { guessType, TYPES } from '../js/types.js';
 import { explainStep, doneCues, simpleParts, stepTerms, stepTemps, stepIngredients } from '../js/explain.js';
+import { parseReceipt } from '../js/receipt.js';
 
 const kb = new KB(JSON.parse(fs.readFileSync('data/ingredients.json', 'utf8')));
 const cat = new Catalogue(JSON.parse(fs.readFileSync('data/recipes.json', 'utf8')), kb);
@@ -285,5 +286,17 @@ t('étapes : en plus simple, repères « c’est bon quand », mots expliqués, 
 t('recettes grisées faute d’appareil', () => {
   const q = cat.list.find(r => r.t === 'Quiche lorraine');
   eq([q.k, missingEquip(q, { equip: ['plaques'] }), missingEquip(q, { equip: ['plaques', 'four'] }), allowed(q, { equip: ['plaques'] }, kb), allowed(q, { equip: ['plaques'] }, kb, true)], ['Lorraine', ['four'], [], false, true]);
+});
+t('ticket : codes TVA en chiffres (Super U), bruit de lecture, prix sur la ligne suivante', () => {
+  // texte tel que lu sur une vraie photo : codes « 11 », code collé au prix, « : » au lieu de la virgule, « 1! »
+  const superU = `SUPER U\nTel 01 23 45 67 89\nLAIT 1/2 ECREME U 1L 1,05 1!\nYAOURT NATURE U X12 2,351\nCOQUILLETTES U 500G 0,79 11\nJAMBON BLANC X4 TR 2,89 151\nEMMENTAL RAPE 200G 2,15 14\n3x6 3}\nCOMPOTE POMME X4 2,971\nBANANES 1:58 11\n0,795 kg x 1,99 EUR/kg\nLESSIVE LIQ 2L 6,90 20\nOEUFS PLEIN AIR X6 2,49 11\nTOTAL 23157\nCB EMV 2317`;
+  const r = parseReceipt(superU);
+  eq(r.map(x => x.price), [1.05, 2.35, 0.79, 2.89, 2.15, 2.97, 1.58, 6.9, 2.49]);
+  eq([r[0].name, r[0].qty, r[0].unit], ['Lait 1/2 ecreme', 1, 'l']); eq([r[3].name, r[3].qty, r[3].unit], ['Jambon blanc', 4, 'pièce']); eq([r[6].name, r[6].qty, r[6].unit], ['Bananes', 795, 'g']); eq(r[7].food, false);
+  const lidl = parseReceipt('LIDL\nEUR\nLait demi-ecreme 0,99 A\nPates penne 500g 0,69 A\nCreme fraiche 20cl 0,89\nChocolat noir 200g 1,754\nA payer 16,97\nCarte bancaire 16,97');
+  eq(lidl.map(x => x.price), [0.99, 0.69, 0.89, 1.75]);
+  const split = parseReceipt('E.LECLERC\nPAIN DE MIE NATURE\n1,25 €\nRIZ LONG 1KG 1,39 €\nCAROTTES 1KG\n1,15\nTOTAL A PAYER\n20,42 €');
+  eq(split.map(x => [x.name, x.price]), [['Pain de mie nature', 1.25], ['Riz long', 1.39], ['Carottes', 1.15]]);
+  eq(parseReceipt('TVA 5,5 % 1,02\n29.11.2026 19:12\nVISA 12,40').length, 0, 'pas d’article dans les lignes de service');
 });
 console.log(`\n${pass} tests réussis, ${fail} échecs`); process.exit(fail ? 1 : 0);

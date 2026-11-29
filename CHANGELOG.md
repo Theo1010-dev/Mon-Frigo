@@ -1,5 +1,13 @@
 # Historique des versions de Mon Frigo
 
+## 1.18.0
+- **Micro de l'assistant** : un 2e appui arrête toujours l'écoute (le bouton ne reste plus orange). Si la dictée de Chrome ne démarre pas sur le téléphone, l'assistant s'en rend compte au bout de 4 s, dit quoi régler (accès au micro de l'appli Google) et propose le micro du clavier ; après deux échecs, il passe directement au micro du clavier.
+- **Mode cuisine plus propre** : plus de grand vide ni de 4 minuteurs à chaque étape. Un minuteur n'apparaît que si l'étape donne un temps (« mijoter 8 min ») ; sinon, « Minuteur » le propose sur demande. Sous l'étape, ce qu'il faut avec les quantités (« la moitié » quand l'étape le dit).
+- **Ticket de caisse** : il lit maintenant les tickets Super U, Intermarché… (codes TVA en chiffres après le prix), même avec des petites erreurs de lecture. La photo est recadrée sur le ticket, agrandie et débarrassée de l'ombre : un ticket pris de loin ou mal éclairé se lit bien mieux.
+- **Semaine** : en un toucher, Resto, Restes, Mange dehors et Pique-nique (Pizza et Raclette retirés ; tes repas déjà prévus ne bougent pas). Tes plats habituels restent juste en dessous.
+- Icônes de recette perso bien centrées, sur une grille complète.
+- Photo du plat : l'assistant ne la juge pas (il faudrait envoyer la photo à une IA en ligne) ; les repères « C'est bon quand ? » restent là pour chaque étape.
+
 ## 1.17.0
 - **Micro de l'assistant** :
   - ta phrase s'écrit pendant que tu parles et part toute seule ; le bouton devient rouge pendant l'écoute, et un 2e appui arrête ;
