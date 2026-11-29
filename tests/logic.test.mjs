@@ -295,6 +295,8 @@ t('un plat en plusieurs versions d’appareil : une seule carte, la bonne versio
   eq(oneEach(L, undefined, { equip: ['plaques', 'four'] }).map(r => r.t), ['Pâtes bolognaise', 'Riz au lait'].sort((a, b) => L.findIndex(r => r.t === a) - L.findIndex(r => r.t === b)));
   eq(oneEach(L, undefined, { equip: ['plaques', 'four', 'cookeo'] }).map(r => r.t).sort(), ['Pâtes bolognaise au Cookeo', 'Riz au lait au Cookeo']);
   eq(oneEach([...L].reverse(), undefined, { equip: ['four'] }).length, 2, 'sans plaques : une version quand même');
+  const thermo = cat.list.find(r => r.t === 'Riz au lait au Thermomix');
+  eq(oneEach(L, undefined, { equip: ['plaques', 'four', 'cookeo'], vers: { [base.id]: thermo.id } }).map(r => r.t).sort(), ['Pâtes bolognaise au Cookeo', 'Riz au lait au Thermomix'], 'la version choisie est retenue');
   // toutes les versions d'un groupe ont un appareil différent, et les groupes ne mélangent pas des plats différents
   for (const [, g] of cat.groups) eq(new Set(g.map(versionLabel)).size, g.length, g[0].t);
   // la semaine automatique ne met jamais deux versions du même plat

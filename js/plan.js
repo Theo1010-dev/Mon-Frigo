@@ -111,7 +111,7 @@ export function clearFridge(cat, ctx, max = 3) {
   for (let k = 0; k < max; k++) {
     let best = null;
     for (const x of info) {
-      if (chosen.includes(x)) continue; const gain = [...x.uses].filter(u => !covered.has(u)).length;
+      if (chosen.includes(x) || (x.r.vg && chosen.some(c => c.r.vg === x.r.vg))) continue; const gain = [...x.uses].filter(u => !covered.has(u)).length;
       if (needGain && !gain) continue;
       const v = gain * 10 + x.cov.ratio * 8 - x.cov.missing.length * 4 - (x.r.m > 60 ? 3 : 0) - chosen.filter(c => c.r.c === x.r.c).length * 3;
       if (!best || v > best.v) best = { x, v };

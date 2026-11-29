@@ -145,7 +145,7 @@ const CUI = { 'Française': '🥖', Italienne: '🍝', Espagnole: '🥘', Portug
 export const cuisineEmoji = k => CUI[k] || '🍽️';
 function passportData() {
   // mêmes recettes que la liste ouverte en touchant le tampon : celles qui te conviennent (les grisées faute d'appareil comprises)
-  const byK = new Map(); for (const r of S.cat.list) if (!r.custom && r.k && allowed(r, S.data.prefs, S.kb, true)) byK.set(r.k, (byK.get(r.k) || 0) + 1);
+  const byK = new Map(), seenG = new Set(); for (const r of S.cat.list) if (!r.custom && r.k && allowed(r, S.data.prefs, S.kb, true) && !(r.vg && seenG.has(r.vg))) { if (r.vg) seenG.add(r.vg); byK.set(r.k, (byK.get(r.k) || 0) + 1); }
   const cooked = new Map(); for (const e of S.data.history) { const r = S.cat.get(e.rid); if (r && r.k) cooked.set(r.k, (cooked.get(r.k) || 0) + 1); }
   const list = [...new Set([...byK.keys(), ...cooked.keys()])].map(k => ({ k, n: byK.get(k) || 0, c: cooked.get(k) || 0, e: CUI[k] || '🍽️' })).sort((a, b) => (b.c > 0) - (a.c > 0) || b.n - a.n);
   return { list, done: list.filter(x => x.c).length };

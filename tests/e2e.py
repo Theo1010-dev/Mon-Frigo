@@ -200,6 +200,9 @@ with sync_playwright() as p:
         assert [b.inner_text() for b in v.locator('button').all()] == ['Plaques', 'Cookeo', 'Thermomix'], v.inner_text()
         v.get_by_role('tab', name='Cookeo').click(); pg.wait_for_timeout(400)
         assert sheet().locator('h1').inner_text() == 'Riz au lait au Cookeo' and pg.locator('.sheet.open').count() == 1, 'version Cookeo dans la même fiche'
+        close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', 'riz au lait'); pg.wait_for_timeout(500)
+        assert pg.locator('.rec', has_text='Riz au lait au Cookeo').count() == 1 and pg.locator('.rec', has_text='3 versions').count() == 1, 'la version choisie est retenue'
+        pg.locator('.rec', has_text='Riz au lait au Cookeo').first.click(); pg.wait_for_timeout(600)
         sheet().get_by_role('button', name='Cuisiner').click(); pg.wait_for_timeout(600)
         assert D()['cook']['rid'] == pg.evaluate("window.__monFrigo.S.cat.list.find(r => r.t === 'Riz au lait au Cookeo').id"), 'on cuisine la version choisie'
         sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400); sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400)

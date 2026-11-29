@@ -5,12 +5,12 @@ import * as db from './db.js';
 import { todayISO, norm } from './util.js';
 import { TYPES, guessType } from './types.js';
 
-export const VERSION = '1.18.2';
+export const VERSION = '1.18.3';
 // Version en ligne : tous les fichiers à plat (aucun dossier à envoyer sur GitHub). Code source : dossiers assets/ et data/.
 const BUILT = typeof __BUILD__ !== 'undefined';
 export const asset = f => (BUILT ? '' : 'assets/') + f;
 const DATA_BASES = BUILT ? ['', 'data/'] : ['data/', ''];
-export const DEFAULT_PREFS = { people: 2, budget: 60, equip: ['plaques', 'four', 'micro-ondes'], likes: [], dislikes: [], diet: 'omni', noPork: false, noGluten: false, noNuts: false, noShell: false, theme: 'auto', onboarded: false, outStaples: [], notify: false, pantry: null, stockSort: 'zone', season: 'auto', motion: true, name: '' };
+export const DEFAULT_PREFS = { people: 2, budget: 60, equip: ['plaques', 'four', 'micro-ondes'], likes: [], dislikes: [], diet: 'omni', noPork: false, noGluten: false, noNuts: false, noShell: false, theme: 'auto', onboarded: false, outStaples: [], notify: false, pantry: null, stockSort: 'zone', season: 'auto', motion: true, name: '', vers: {} };   // vers : la version choisie pour chaque plat (Cookeo, Thermomix…)
 const DEFAULTS = () => ({ stock: [], shop: [], plan: {}, fav: [], ratings: {}, history: [], waste: [], prefs: { ...DEFAULT_PREFS }, custom: [], customIng: [], cook: null, memo: { products: {}, skips: {}, bought: [] }, meta: { created: todayISO(), lastBackup: null, flagged: [] } });
 export const KEYS = Object.keys(DEFAULTS());
 

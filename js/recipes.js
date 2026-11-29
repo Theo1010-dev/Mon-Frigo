@@ -62,10 +62,11 @@ export function lockText(r, prefs) {
 // version d'un plat : l'appareil qui la distingue (« 🍲 Cookeo », « 🔥 Plaques »)
 const VERSION_KEYS = ['cookeo', 'thermomix', 'air_fryer', 'micro-ondes', 'barbecue', 'gaufrier', 'raclette', 'four', 'plaques'];
 export function versionLabel(r) { const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🧊 Sans cuisson'; }
-// une seule carte par plat dans une liste : la version qui te va le mieux (faisable avec tes appareils, sans remplacement ;
-// si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant), à la place de la mieux classée
+// une seule carte par plat dans une liste : la version que tu as choisie la dernière fois, sinon celle qui te va le mieux (faisable
+// avec tes appareils, sans remplacement ; si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant)
 const MULTI = ['cookeo', 'thermomix', 'air_fryer'];
-const fit = (r, p) => { if (!p) return r.id === r.vg ? 1 : 0; const pl = equipPlan(r, p), eq = p.equip || []; return (pl.missing.length ? 0 : 8) + (pl.swaps.length ? 0 : 4) + ((r.e || []).some(k => MULTI.includes(k) && eq.includes(k)) ? 2 : 0) + (r.id === r.vg ? 1 : 0); };
+const fit = (r, p) => { if (!p) return r.id === r.vg ? 1 : 0; if ((p.vers || {})[r.vg] === r.id) return 100;   // la version que tu as choisie la dernière fois
+  const pl = equipPlan(r, p), eq = p.equip || []; return (pl.missing.length ? 0 : 8) + (pl.swaps.length ? 0 : 4) + ((r.e || []).some(k => MULTI.includes(k) && eq.includes(k)) ? 2 : 0) + (r.id === r.vg ? 1 : 0); };
 export function oneEach(list, get = x => x, prefs = null) {
   const pos = new Map(), out = [];
   for (const x of list) {

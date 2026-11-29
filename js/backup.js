@@ -29,7 +29,7 @@ export function merge(cur, inc) {
   for (const [d, slots] of Object.entries(inc.plan || {})) for (const [s, e] of Object.entries(slots || {})) { plan[d] = plan[d] || {}; if (!plan[d][s]) plan[d][s] = e; }
   out.plan = plan;
   const p = cur.prefs || {}, q = inc.prefs || {}; const un = (a, b) => [...new Set([...(a || []), ...(b || [])])];
-  out.prefs = { ...q, ...p, likes: un(p.likes, q.likes), dislikes: un(p.dislikes, q.dislikes), equip: un(p.equip, q.equip), outStaples: un(p.outStaples, q.outStaples), pantry: p.pantry || q.pantry };
+  out.prefs = { ...q, ...p, likes: un(p.likes, q.likes), dislikes: un(p.dislikes, q.dislikes), equip: un(p.equip, q.equip), outStaples: un(p.outStaples, q.outStaples), pantry: p.pantry || q.pantry, vers: { ...(q.vers || {}), ...(p.vers || {}) } };
   out.meta = { ...(inc.meta || {}), ...(cur.meta || {}) };
   out.cook = cur.cook || inc.cook || null;
   const cm = cur.memo || {}, im = inc.memo || {};

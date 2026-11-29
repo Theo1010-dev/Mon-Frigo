@@ -1,5 +1,9 @@
 # Historique des versions de Mon Frigo
 
+## 1.18.3
+- **L'appli retient ta version** : si tu passes un plat en version Cookeo (ou Thermomix, air fryer…), c'est cette version que tu retrouves la prochaine fois, partout (Recettes, accueil, assistant, Semaine). Le choix reste sur ton téléphone et suit tes sauvegardes.
+- « Vider le frigo » ne propose plus deux versions du même plat, et le passeport des cuisines compte chaque plat une seule fois.
+
 ## 1.18.2
 - **Plus de doublons** : un même plat en plusieurs versions (plaques, Cookeo, Thermomix, air fryer, micro-ondes…) n'a plus qu'une carte, marquée « 2 versions » ou « 3 versions ». Dans la fiche, « Version » permet de passer de l'une à l'autre sans quitter la recette. 35 plats regroupés (riz au lait, bolognaise, risotto, bourguignon, chili, croque-monsieur…).
 - La carte montre la version qui te va le mieux : celle que tes appareils permettent sans remplacement ; si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant.
