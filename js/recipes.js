@@ -59,12 +59,34 @@ export function lockText(r, prefs) {
   return 'Il faut ' + miss.map(k => [equipWithArticle(k), ...altsOf(r, k).map(set => set.filter(a => !eq.has(a)).map(equipWithArticle).join(' et ')).filter(Boolean)].join(' ou ')).join(', et ');
 }
 
+// version d'un plat : l'appareil qui la distingue (« 🍲 Cookeo », « 🔥 Plaques »)
+const VERSION_KEYS = ['cookeo', 'thermomix', 'air_fryer', 'micro-ondes', 'barbecue', 'gaufrier', 'raclette', 'four', 'plaques'];
+export function versionLabel(r) { const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🧊 Sans cuisson'; }
+// une seule carte par plat dans une liste : la version qui te va le mieux (faisable avec tes appareils, sans remplacement ;
+// si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant), à la place de la mieux classée
+const MULTI = ['cookeo', 'thermomix', 'air_fryer'];
+const fit = (r, p) => { if (!p) return r.id === r.vg ? 1 : 0; const pl = equipPlan(r, p), eq = p.equip || []; return (pl.missing.length ? 0 : 8) + (pl.swaps.length ? 0 : 4) + ((r.e || []).some(k => MULTI.includes(k) && eq.includes(k)) ? 2 : 0) + (r.id === r.vg ? 1 : 0); };
+export function oneEach(list, get = x => x, prefs = null) {
+  const pos = new Map(), out = [];
+  for (const x of list) {
+    const r = get(x), k = r && r.vg; if (!k) { out.push(x); continue; }
+    const i = pos.get(k);
+    if (i == null) { pos.set(k, out.length); out.push(x); } else if (fit(r, prefs) > fit(get(out[i]), prefs)) out[i] = x;
+  }
+  return out;
+}
+export const groupKey = r => r.vg || r.id;
 export class Catalogue {
   constructor(list, kb) { this.kb = kb; this.setList(list); }
   setList(list) {
     this.list = list.map(r => this.prepare(r));
     this.byId = new Map(this.list.map(r => [r.id, r]));
+    // le même plat en plusieurs versions d'appareil (casserole, Cookeo, Thermomix…) : la version de base d'abord
+    this.groups = new Map();
+    for (const r of this.list) if (r.vg) { const g = this.groups.get(r.vg) || []; if (r.id === r.vg) g.unshift(r); else g.push(r); this.groups.set(r.vg, g); }
   }
+  // les autres versions du même plat (elle comprise), ou null
+  versions(r) { const g = r && r.vg ? this.groups.get(r.vg) : null; return g && g.length > 1 ? g : null; }
   prepare(r) {
     const kb = this.kb; const ings = new Map();
     for (const [id, q, u] of r.i) { const k = ings.get(id); if (k && canonUnit(k[2]) === canonUnit(u)) k[1] += q; else ings.set(id + (k ? '#' + ings.size : ''), [id, q, u]); }

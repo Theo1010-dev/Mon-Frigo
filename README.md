@@ -9,7 +9,7 @@ Tout fonctionne hors ligne, et tes données restent sur ton téléphone.
 
 ## Ce que fait l'app
 - **Stock** par zone (frigo, congélateur, placard, autres), dates limites estimées, ajout rapide, scanner de code-barres, ticket de caisse lu sur la photo (Super U, Leclerc, Lidl… : photo recadrée et nettoyée, prix vérifiés avec le total), vue « Ma cuisine ».
-- **Recettes** : 1 288 recettes (803 écrites à la main), moments du repas, filtres, recettes perso personnalisables (icône, moment, appareils…), mode cuisine (quantités par étape, « Je ne comprends pas », « C'est bon quand ? », minuteur quand l'étape donne un temps).
+- **Recettes** : 1 288 recettes (803 écrites à la main ; un plat en plusieurs versions d'appareil n'a qu'une carte, avec le choix de la version dans la fiche), moments du repas, filtres, recettes perso personnalisables (icône, moment, appareils…), mode cuisine (quantités par étape, « Je ne comprends pas », « C'est bon quand ? », minuteur quand l'étape donne un temps).
 - **Semaine** : midi/soir, ajout express de n'importe quel plat (Resto, Restes, Mange dehors, Pique-nique en un toucher), déplacement, remplissage automatique selon le stock.
 - **Courses** : générées depuis la semaine, rangées par rayon, partage, rangement dans le stock en un geste.
 - **Frigo, l'assistant** : on lui écrit comme à quelqu'un (fautes et abréviations comprises) ; il connaît ton frigo et la cuisine (cuissons, conversions, astuces, remplaçants), explique une étape, et on peut lui parler au micro. Tout est calculé sur le téléphone.

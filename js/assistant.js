@@ -4,7 +4,7 @@ import { h, chip, clear, haptic, openSheet, plate } from './ui.js';
 import { icon } from './icons.js';
 import { S, set, ctx, setPref } from './state.js';
 import * as A from './actions.js';
-import { score, allowed, search, inMoment, seasonal, missingEquip, lockText, cuisineFamily, swapLabel, scaleIngredients } from './recipes.js';
+import { score, allowed, search, inMoment, seasonal, missingEquip, lockText, cuisineFamily, swapLabel, scaleIngredients, oneEach } from './recipes.js';
 import { clearFridge, myDishes, slotName, autoPlan } from './plan.js';
 import { expiringSoon, status, statusText, zoneLabel } from './stock.js';
 import { fmtQty, toGrams, canonUnit } from './units.js';
@@ -86,7 +86,7 @@ function ideas(text, offset = 0) {
   if (excl.length) L = L.filter(r => !excl.some(id => hasIng(r, id)));
   let sc = L.map(r => ({ r, sc: score(r, p.people || 2, c) }));
   if (w.have) sc = sc.filter(x => x.sc.cov.total && x.sc.cov.all);
-  sc.sort((a, b) => b.sc.score - a.sc.score);
+  sc.sort((a, b) => b.sc.score - a.sc.score); sc = oneEach(sc, x => x.r, w.equip ? null : p);   // un plat, une carte (la version demandée ou celle qui te va)
   if (w.random) sc = sc.slice(0, 30).sort(() => Math.random() - 0.5);
   const page = sc.slice(offset, offset + 4);
   const bits = [moment === 'dessert' ? 'de dessert' : moment === 'apero' ? 'pour l’apéro' : moment === 'entree' ? 'd’entrée' : moment === 'matin' ? 'pour le petit-déj ou le goûter' : null,
@@ -111,7 +111,7 @@ function namedDish(text) {
   return hits.length ? q : null;
 }
 function byName(q) {
-  const res = search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)).slice(0, 4);
+  const res = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 4);
   const lock = r => { const m = r.custom ? [] : missingEquip(r, S.data.prefs); return m.length ? ' · ' + lockText(r, S.data.prefs).replace(/^I/, 'i') : ''; };
   return res.length ? [P('Voici ce que j’ai trouvé :'), h('div', { class: 'bot-recs' }, res.map(r => recCard(r, `${r.m} min · ${r.c.toLowerCase()}${lock(r)}`))), actions(act('Voir dans les recettes', later(() => { resetRUI(q); nav.go('recipes'); }), 'utensils'))] : null;
 }
@@ -332,8 +332,8 @@ const R = {
   },
   season() {
     const mo = new Date().getMonth() + 1, items = seasonalItems(mo).slice(0, 12), c = ctx(), p = S.data.prefs;
-    const recs = S.cat.list.filter(r => allowed(r, p, kb) && inMoment(r, 'plat') && seasonal(r, kb, mo)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score).slice(0, 3);
-    return [P('En ce moment, c’est la saison de :'), P(items.map(i => i.emoji + ' ' + i.n.toLowerCase()).join(', ') + '.'), recs.length ? P('À cuisiner :') : null, recs.length ? h('div', { class: 'bot-recs' }, recs.map(x => recCard(x.r, covWhy(x.r, x.sc)))) : null].filter(Boolean);
+    const recs = S.cat.list.filter(r => allowed(r, p, kb) && inMoment(r, 'plat') && seasonal(r, kb, mo)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score); const recs3 = oneEach(recs, x => x.r, p).slice(0, 3);
+    return [P('En ce moment, c’est la saison de :'), P(items.map(i => i.emoji + ' ' + i.n.toLowerCase()).join(', ') + '.'), recs3.length ? P('À cuisiner :') : null, recs3.length ? h('div', { class: 'bot-recs' }, recs3.map(x => recCard(x.r, covWhy(x.r, x.sc)))) : null].filter(Boolean);
   },
   prefDislike(text) {
     const { found } = findIngs(text, kb), spicy = /epice|piquant|piment|relev/.test(norm(text));
@@ -416,7 +416,7 @@ function aboutIng(id) {
   const k = kb.get(id), t = todayISO(), lots = S.data.stock.filter(x => x.ing === id), out = [P(`${k.emoji} `, B(k.n))];
   out.push(lots.length ? P('Tu en as : ', lots.map(x => `${fmtQty(x.qty, x.unit)} (${zoneTxt(x.zone)}${x.expiry ? ', ' + statusText(x, t).toLowerCase() : ''})`).join(' ; '), '.') : kb.isPantry(id) ? P('C’est dans tes produits « toujours chez moi ».') : P('Tu n’en as pas en stock.'));
   out.push(...R.keep(k.n).slice(1, -1));
-  const p = S.data.prefs, c = ctx(), recs = S.cat.list.filter(r => allowed(r, p, kb) && r.i.some(([x]) => x === id)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score).slice(0, 3);
+  const p = S.data.prefs, c = ctx(), recs = oneEach(S.cat.list.filter(r => allowed(r, p, kb) && r.i.some(([x]) => x === id)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score), x => x.r, p).slice(0, 3);
   if (recs.length) out.push(P('À cuisiner avec :'), h('div', { class: 'bot-recs' }, recs.map(x => recCard(x.r, covWhy(x.r, x.sc)))));
   out.push(actions(!lots.length ? act(`Ajouter ${k.n.toLowerCase()} aux courses`, () => { const it = A.addShop({ name: k.n, ing: id }); reply([P(it.result === 'exists' ? `${k.n} était déjà sur ta liste.` : 'C’est sur ta liste de courses 🛒')]); }, 'cart') : null, act('D’autres idées avec', () => ask('une idée avec ' + art(id, null, true)), 'utensils')));
   return out;

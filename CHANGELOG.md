@@ -1,5 +1,12 @@
 # Historique des versions de Mon Frigo
 
+## 1.18.2
+- **Plus de doublons** : un même plat en plusieurs versions (plaques, Cookeo, Thermomix, air fryer, micro-ondes…) n'a plus qu'une carte, marquée « 2 versions » ou « 3 versions ». Dans la fiche, « Version » permet de passer de l'une à l'autre sans quitter la recette. 35 plats regroupés (riz au lait, bolognaise, risotto, bourguignon, chili, croque-monsieur…).
+- La carte montre la version qui te va le mieux : celle que tes appareils permettent sans remplacement ; si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant.
+- Partout pareil : onglet Recettes, recherche, idées de l'accueil, assistant, choix d'un repas dans Semaine. La semaine automatique ne met jamais deux versions du même plat.
+- Tes favoris, ta semaine et ton historique ne bougent pas (chaque version garde son identité).
+- Correction : après avoir créé ou modifié une recette perso, les remplacements d'appareil (frites au four, plat Cookeo en cocotte…) disparaissaient jusqu'au redémarrage de l'appli.
+
 ## 1.18.1
 - **« Je ne comprends pas » sur une étape courte** (« Cuire le riz. », « Cuire les pâtes. », « Préchauffer le four ») : l'aide explique maintenant comment faire (quantité d'eau, temps, astuces). Elle ne répète plus la liste des ingrédients, déjà affichée sous l'étape.
 - L'assistant explique aussi l'étape d'une recette qu'on lui nomme : « je comprends pas l'étape 2 des crêpes ».

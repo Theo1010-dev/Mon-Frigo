@@ -72,7 +72,7 @@ export function autoPlan(plan, days, ctx, cat, opts = {}) {
   const { kb, stock, prefs } = ctx; const next = JSON.parse(JSON.stringify(plan));
   let vstock = stock.map(s => ({ ...s }));
   const used = new Set(); const recentCats = [];
-  for (const d of days) for (const [slot] of SLOTS) { const e = next[d] && next[d][slot]; if (e) { used.add(e.rid); const r = cat.get(e.rid); if (r) recentCats.push(r.c); } }
+  for (const d of days) for (const [slot] of SLOTS) { const e = next[d] && next[d][slot]; if (e) { const r = cat.get(e.rid); used.add(r ? r.vg || r.id : e.rid); if (r) recentCats.push(r.c); } }
   const meals = cat.list.filter(r => allowed(r, prefs, kb) && r.mt.some(x => x === 'Déjeuner' || x === 'Dîner') && r.c !== 'Desserts' && r.c !== 'Petit-déjeuner');
   let added = 0;
   for (const d of days) for (const [slot] of SLOTS) {
@@ -81,7 +81,7 @@ export function autoPlan(plan, days, ctx, cat, opts = {}) {
     const habit = opts.free && opts.free.get(`${(new Date(d + 'T12:00').getDay() + 6) % 7}-${slot}`);
     if (habit) { (next[d] = next[d] || {})[slot] = { note: habit, serv, done: false }; added++; continue; }
     for (const r of meals) {
-      if (used.has(r.id)) continue;
+      if (used.has(r.vg || r.id)) continue;   // une seule version d'un même plat dans la semaine
       const sc = score(r, serv, { ...ctx, stock: vstock });
       let v = sc.score - recentCats.slice(-3).filter(c => c === r.c).length * 14 + (opts.random ? Math.random() * 40 : 0);
       if (slot === 'lunch' && r.m > 35) v -= 8;
@@ -89,7 +89,7 @@ export function autoPlan(plan, days, ctx, cat, opts = {}) {
     }
     if (!best) continue;
     (next[d] = next[d] || {})[slot] = { rid: best.r.id, serv, done: false };
-    used.add(best.r.id); recentCats.push(best.r.c); added++;
+    used.add(best.r.vg || best.r.id); recentCats.push(best.r.c); added++;
     for (const [id, q, u] of scaleIngredients(best.r, serv)) { const k = kb.get(id); if (kb.isPantry(id)) continue; vstock = consume(vstock, k, id, q, u, ctx.today).stock; }
   }
   return { plan: next, added };

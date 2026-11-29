@@ -7,7 +7,7 @@ import { buildShopping, needsFor, mergeShopping, autoPlan, weekDays, weekStart, 
 import { fmtNum, addDays } from '../js/util.js';
 import { intent, findIngs, findWhen, leftover, shopItems, findWish, isFollowUp, findPeople, findDiet, prefWords, chatNorm, fixTypos, makeVocab, splitRequests, BRAIN_WORDS } from '../js/brain.js';
 import { know, knowNear, convert as kconvert, KNOW_WORDS } from '../js/know.js';
-import { missingEquip, EQUIP, equipPlan, lockText } from '../js/recipes.js';
+import { missingEquip, EQUIP, equipPlan, lockText, oneEach, versionLabel } from '../js/recipes.js';
 import { guessType, TYPES } from '../js/types.js';
 import { explainStep, doneCues, simpleParts, stepTerms, stepTemps, stepIngredients } from '../js/explain.js';
 import { parseReceipt, receiptTotal } from '../js/receipt.js';
@@ -286,6 +286,21 @@ t('étapes : en plus simple, repères « c’est bon quand », mots expliqués, 
 t('recettes grisées faute d’appareil', () => {
   const q = cat.list.find(r => r.t === 'Quiche lorraine');
   eq([q.k, missingEquip(q, { equip: ['plaques'] }), missingEquip(q, { equip: ['plaques', 'four'] }), allowed(q, { equip: ['plaques'] }, kb), allowed(q, { equip: ['plaques'] }, kb, true)], ['Lorraine', ['four'], [], false, true]);
+});
+t('un plat en plusieurs versions d’appareil : une seule carte, la bonne version, et le choix dans la fiche', () => {
+  const base = cat.list.find(r => r.t === 'Riz au lait'), v = cat.versions(base);
+  eq(v.map(r => versionLabel(r)), ['🔥 Plaques', '🍲 Cookeo', '🥣 Thermomix']); eq(v[0].id, base.id);
+  eq(cat.versions(cat.list.find(r => r.t === 'Quiche lorraine')), null);
+  const L = cat.list.filter(r => /^Riz au lait|^Pâtes bolognaise/.test(r.t));
+  eq(oneEach(L, undefined, { equip: ['plaques', 'four'] }).map(r => r.t), ['Pâtes bolognaise', 'Riz au lait'].sort((a, b) => L.findIndex(r => r.t === a) - L.findIndex(r => r.t === b)));
+  eq(oneEach(L, undefined, { equip: ['plaques', 'four', 'cookeo'] }).map(r => r.t).sort(), ['Pâtes bolognaise au Cookeo', 'Riz au lait au Cookeo']);
+  eq(oneEach([...L].reverse(), undefined, { equip: ['four'] }).length, 2, 'sans plaques : une version quand même');
+  // toutes les versions d'un groupe ont un appareil différent, et les groupes ne mélangent pas des plats différents
+  for (const [, g] of cat.groups) eq(new Set(g.map(versionLabel)).size, g.length, g[0].t);
+  // la semaine automatique ne met jamais deux versions du même plat
+  const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)), res = autoPlan({}, days, { kb, stock: [], prefs: { people: 2, equip: ['plaques', 'four', 'cookeo', 'thermomix'], likes: [], dislikes: [] }, today: TODAY, history: [], ratings: {} }, cat, { random: true });
+  const keys = Object.values(res.plan).flatMap(d => Object.values(d)).filter(e => e.rid).map(e => { const r = cat.get(e.rid); return r.vg || r.id; });
+  eq(keys.length, new Set(keys).size, 'doublon dans la semaine');
 });
 t('ticket : codes TVA en chiffres (Super U), bruit de lecture, prix sur la ligne suivante', () => {
   // texte tel que lu sur une vraie photo : codes « 11 », code collé au prix, « : » au lieu de la virgule, « 1! »

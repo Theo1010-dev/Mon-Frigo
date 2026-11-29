@@ -22,7 +22,8 @@ def norm(s):
 
 def fix_title(t):
     # élision (« d'aubergines », « d'épinards ») ; l'identifiant garde l'ancien titre pour ne rien casser
-    return re.sub(r"\bde ([aeiouéèêâîôûœh](?!aricot)|[AEIOUÉ])", r"d'\1", t)
+    t = re.sub(r"\bde ([aeiouéèêâîôûœh](?!aricot)|[AEIOUÉ])", r"d'\1", t)
+    return re.sub(r"\b([Bb])oeuf\b", r"\1œuf", t)   # « Bœuf » partout pareil
 
 MIX = re.compile(r"\b(mixer|mixez|blender)\b", re.I)
 MIX_TITLES = re.compile(r"smoothie|milk-shake|yaourt glacé|tapenade|gaspacho|crème de poivrons|mousse aux fruits rouges|purée de petits pois", re.I)
@@ -88,6 +89,56 @@ def alternatives(r, equip):
         x["thermomix"] = [need or ["plaques"]]
     return x
 
+# le même plat dans plusieurs versions d'appareil : une seule carte dans l'appli, et un choix de version dans la fiche.
+# Le premier titre est la version de base. Les identifiants ne changent pas (favoris, semaine, historique gardés).
+VARIANTS = [
+    ["Riz au lait", "Riz au lait au Cookeo", "Riz au lait au Thermomix"],
+    ["Pâtes bolognaise", "Pâtes bolognaise au Cookeo", "Pâtes bolognaise au Thermomix"],
+    ["Risotto aux champignons et parmesan", "Risotto aux champignons au Cookeo", "Risotto aux champignons au Thermomix"],
+    ["Velouté de potimarron", "Soupe de potimarron au Cookeo", "Velouté de potimarron au Thermomix"],
+    ["Dahl de lentilles corail", "Dahl de lentilles corail au Cookeo"],
+    ["Bœuf bourguignon", "Bœuf bourguignon au Cookeo"],
+    ["Chili con carne", "Chili con carne au Cookeo"],
+    ["Lentilles aux saucisses", "Lentilles aux saucisses au Cookeo"],
+    ["Poulet basquaise", "Poulet basquaise au Cookeo"],
+    ["Rougail saucisses", "Rougail saucisse au Cookeo"],
+    ["Tajine de poulet aux olives et au citron", "Tajine de poulet citron-olives au Cookeo"],
+    ["Poulet à la crème et aux champignons", "Poulet aux champignons et à la crème au Cookeo"],
+    ["Blanquette de veau à l'ancienne", "Blanquette de veau au Cookeo"],
+    ["Curry de pois chiches aux épinards", "Curry de pois chiches au Cookeo"],
+    ["Potage poireaux-pommes de terre", "Soupe poireaux-pommes de terre au Thermomix"],
+    ["Velouté de brocoli et pomme de terre", "Velouté de brocoli au Thermomix"],
+    ["Gaspacho andalou", "Gaspacho au Thermomix"],
+    ["Pâte à crêpes et crêpes", "Pâte à crêpes au Thermomix"],
+    ["Compote de pommes à la cannelle", "Compote de pommes au Thermomix"],
+    ["Crème au chocolat", "Crème dessert au chocolat au Thermomix"],
+    ["Fondant au chocolat", "Fondant au chocolat au micro-ondes"],
+    ["Pain perdu", "Pain perdu au gaufrier"],
+    ["Croque-monsieur", "Croque-monsieur au air fryer"],
+    ["Nuggets de poulet maison", "Nuggets de poulet au air fryer"],
+    ["Cordon bleu maison", "Cordons bleus maison au air fryer"],
+    ["Burger maison", "Burgers au barbecue"],
+    ["Falafels maison au four", "Falafels croustillants au air fryer"],
+    ["Pommes au four, miel et cannelle", "Pommes rôties au air fryer, miel et cannelle", "Pommes cuites à la cannelle au micro-ondes"],
+    ["Légumes rôtis au four et houmous", "Légumes rôtis au air fryer"],
+    ["Saumon laqué miel-soja et riz", "Saumon miel-soja au air fryer"],
+    ["Saumon sauce yaourt à l'aneth", "Saumon grillé à la plancha, sauce yaourt-aneth"],
+    ["Saumon en papillote, courgettes et citron", "Saumon en papillote au barbecue"],
+    ["Cabillaud en papillote, tomates et ail", "Cabillaud en papillote au micro-ondes"],
+    ["Raclette traditionnelle", "Raclette au four"],
+    ["Œufs brouillés sur toast", "Œufs brouillés express au micro-ondes"],
+]
+
+def link_variants(out):
+    by_t = {x["t"]: x for x in out}; probs = []
+    for g in VARIANTS:
+        miss = [t for t in g if t not in by_t]
+        if miss: probs.append(f"versions : recette introuvable {miss}"); continue
+        eq = [tuple(by_t[t]["e"]) for t in g]
+        if len(set(eq)) < len(eq): probs.append(f"versions : deux versions avec les mêmes appareils dans {g}")
+        for t in g: by_t[t]["vg"] = by_t[g[0]]["id"]
+    return probs
+
 def main():
     R = all_recipes(); seen = {}; out = []
     for r in R:
@@ -101,6 +152,7 @@ def main():
         x = alternatives(r, out[-1]["e"])
         if x: out[-1]["x"] = x
     probs = audit(R)
+    probs += link_variants(out)
     probs += [f"{x['t']} : quantité nulle pour {i[0]}" for x in out for i in x['i'] if not i[1] > 0]   # une quantité arrondie à 0 est une erreur
     # tri : classiques d'abord (meilleure qualité), puis par catégorie
     out.sort(key=lambda x: (x["o"] != "classique", x["c"], x["t"]))

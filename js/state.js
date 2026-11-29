@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { todayISO, norm } from './util.js';
 import { TYPES, guessType } from './types.js';
 
-export const VERSION = '1.18.1';
+export const VERSION = '1.18.2';
 // Version en ligne : tous les fichiers à plat (aucun dossier à envoyer sur GitHub). Code source : dossiers assets/ et data/.
 const BUILT = typeof __BUILD__ !== 'undefined';
 export const asset = f => (BUILT ? '' : 'assets/') + f;
@@ -74,12 +74,14 @@ function relinkCustom(d) {
   d.stock = d.stock.map(fix); d.shop = d.shop.map(fix);
   return changed;
 }
+// une recette du catalogue telle qu'elle est dans recipes.json (avec ses remplacements d'appareil et sa version)
+const rawRecipe = r => ({ id: r.id, t: r.t, c: r.c, d: r.d, m: r.m, s: r.s, e: r.e, g: r.g, k: r.k, mt: r.mt, i: r.i, p: r.p, o: r.o, ...(r.x ? { x: r.x } : {}), ...(r.vg ? { vg: r.vg } : {}) });
 export function rebuildCatalogue() {
-  const recs = S.cat.list.filter(r => !r.custom).map(r => { return { id: r.id, t: r.t, c: r.c, d: r.d, m: r.m, s: r.s, e: r.e, g: r.g, k: r.k, mt: r.mt, i: r.i, p: r.p, o: r.o }; });
+  const recs = S.cat.list.filter(r => !r.custom).map(rawRecipe);
   S.cat.setList([...recs, ...S.data.custom]);
 }
 export function exportAll() {
   return { app: 'mon-frigo', version: VERSION, exported: new Date().toISOString(), data: Object.fromEntries(KEYS.map(k => [k, S.data[k]])) };
 }
-export async function resetAll() { await db.clearAll(); S.data = DEFAULTS(); S.cat.setList(S.cat.list.filter(r => !r.custom).map(r => ({ id: r.id, t: r.t, c: r.c, d: r.d, m: r.m, s: r.s, e: r.e, g: r.g, k: r.k, mt: r.mt, i: r.i, p: r.p, o: r.o }))); emit(); }
+export async function resetAll() { await db.clearAll(); S.data = DEFAULTS(); S.cat.setList(S.cat.list.filter(r => !r.custom).map(rawRecipe)); emit(); }
 export { db, kb };

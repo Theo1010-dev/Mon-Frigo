@@ -187,6 +187,23 @@ with sync_playwright() as p:
             pg.locator('.chip', has_text='Filtres').click(); pg.wait_for_timeout(400); sheet().locator('.chip', has_text='Mes recettes').click(); sheet().get_by_role('button', name='Voir les recettes').click(); pg.wait_for_timeout(400)
         close_sheets(); mine(); assert pg.get_by_text('Gratin de mamie').count() == 1 and pg.locator('.rec').count() == 1, ('visible', pg.get_by_text('Gratin de mamie').count(), pg.locator('.rec').count())
         mine(); assert pg.locator('.rec').count() > 1
+        # après une recette perso, le catalogue garde les remplacements d'appareil et les versions
+        assert pg.evaluate("(() => { const S = window.__monFrigo.S; return S.cat.list.filter(r => r.x).length > 100 && S.cat.groups.size > 30; })()"), 'catalogue reconstruit sans perte'
+
+    @step('Un plat en plusieurs versions (plaques, Cookeo, Thermomix) : une seule carte, choix de la version dans la fiche')
+    def _():
+        tab('recipes'); pg.fill('input[aria-label="Rechercher une recette"]', 'riz au lait'); pg.wait_for_timeout(600)
+        titles = [e.inner_text() for e in pg.locator('.rec .strong').all()]
+        assert sum(1 for t in titles if t.startswith('Riz au lait')) == 1, titles
+        card = pg.locator('.rec', has_text='Riz au lait').first; assert '3 versions' in card.inner_text(), card.inner_text()
+        card.click(); pg.wait_for_timeout(600); v = sheet().locator('.r-versions')
+        assert [b.inner_text() for b in v.locator('button').all()] == ['Plaques', 'Cookeo', 'Thermomix'], v.inner_text()
+        v.get_by_role('tab', name='Cookeo').click(); pg.wait_for_timeout(400)
+        assert sheet().locator('h1').inner_text() == 'Riz au lait au Cookeo' and pg.locator('.sheet.open').count() == 1, 'version Cookeo dans la même fiche'
+        sheet().get_by_role('button', name='Cuisiner').click(); pg.wait_for_timeout(600)
+        assert D()['cook']['rid'] == pg.evaluate("window.__monFrigo.S.cat.list.find(r => r.t === 'Riz au lait au Cookeo').id"), 'on cuisine la version choisie'
+        sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400); sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400)
+        close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
 
     @step('Recettes : moments du repas (apéro, entrées, desserts…) puis « tout effacer »')
     def _():

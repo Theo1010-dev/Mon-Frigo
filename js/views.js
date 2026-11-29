@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { S, set, setPref, mutate, ctx, exportAll, resetAll, VERSION } from './state.js';
 import * as A from './actions.js';
 import { ZONES, status, statusText, expiringSoon, sortStock } from './stock.js';
-import { score, allowed, search, seasonal, MOMENTS, inMoment, cuisineFamily, missingEquip, equipName, EQUIP_EMOJI, lockText, swapLabel } from './recipes.js';
+import { score, allowed, search, seasonal, MOMENTS, inMoment, cuisineFamily, missingEquip, equipName, EQUIP_EMOJI, lockText, swapLabel, oneEach, groupKey } from './recipes.js';
 import { SLOTS, clearFridge, dishEmoji } from './plan.js';
 import { fmtQty, toGrams } from './units.js';
 import { todayISO, fmtDateLong, fmtDateShort, money, daysBetween, norm } from './util.js';
@@ -47,7 +47,7 @@ function secHead(title, action) { return h('div', { class: 'sec-head' }, h('h2',
 
 function topRecipes(n = 8) {
   const c = ctx(), p = S.data.prefs, morning = new Date().getHours() < 10;
-  return S.cat.list.filter(r => allowed(r, p, kb) && mealOk(r, morning)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score).slice(0, n);
+  return oneEach(S.cat.list.filter(r => allowed(r, p, kb) && mealOk(r, morning)).map(r => ({ r, sc: score(r, p.people || 2, c) })).sort((a, b) => b.sc.score - a.sc.score), x => x.r, p).slice(0, n);
 }
 function randomRecipe() { const top = topRecipes(15); if (!top.length) { toast('Aucune recette ne correspond à tes réglages'); return; } const x = top[Math.floor(Math.random() * top.length)]; haptic(10); openRecipe(x.r.id); }
 function exportBackup() {
@@ -206,7 +206,8 @@ function computeRecipes() {
   if (Q.myEquip) sc = sc.filter(x => !x.lock.length);
   if (Q.cook) sc = sc.filter(x => !x.lock.length && x.sc.cov.all && x.sc.cov.total > 0); if (Q.anti) sc = sc.filter(x => !x.lock.length && x.sc.cov.expiringUsed.length > 0);
   if (RUI.sort === 'rapide') sc.sort((a, b) => a.r.m - b.r.m); else if (RUI.sort === 'eco') sc.sort((a, b) => a.r.costPer - b.r.costPer); else if (RUI.sort === 'az') sc.sort((a, b) => a.r.t.localeCompare(b.r.t, 'fr')); else if (!RUI.q.trim()) sc.sort((a, b) => b.sc.score - a.sc.score);
-  return [...sc.filter(x => !x.lock.length), ...sc.filter(x => x.lock.length)];
+  // un plat en plusieurs versions (casserole, Cookeo, Thermomix…) : une seule carte, la version qui te va le mieux
+  return oneEach([...sc.filter(x => !x.lock.length), ...sc.filter(x => x.lock.length)], x => x.r, p);
 }
 function recCard({ r, sc, lock }) {
   const cov = sc.cov, fav = S.data.fav.includes(r.id);
@@ -218,7 +219,7 @@ function recCard({ r, sc, lock }) {
   const heart = h('button', { type: 'button', class: 'heart' + (fav ? ' on' : ''), 'aria-label': fav ? 'Retirer des favoris' : 'Ajouter aux favoris', 'aria-pressed': String(fav), onclick: e => { e.stopPropagation(); A.toggleFav(r.id); haptic(8); } }, icon('heart', 20));
   if (fav) heart.querySelector('svg').setAttribute('fill', 'currentColor');
   return h('div', { class: 'rec' + (lock && lock.length ? ' locked' : ''), role: 'button', tabindex: '0', onclick: () => openRecipe(r.id), onkeydown: e => { if (e.key === 'Enter') openRecipe(r.id); } }, plate(r, kb, 'lg'), heart,
-    h('div', { class: 'strong clamp3' }, r.t), meta([['clock', `${r.m} min`], r.custom ? ['edit', 'Perso'] : null, !lock || !lock.length ? (sw => sw ? ['swap', sw] : null)(swapLabel(r, S.data.prefs)) : null]), covEl);
+    h('div', { class: 'strong clamp3' }, r.t), meta([['clock', `${r.m} min`], r.custom ? ['edit', 'Perso'] : null, S.cat.versions(r) ? ['copy', `${S.cat.versions(r).length} versions`] : null, !lock || !lock.length ? (sw => sw ? ['swap', sw] : null)(swapLabel(r, S.data.prefs)) : null]), covEl);
 }
 export function viewRecipes() {
   const el = h('div', { class: 'view' }), list = h('div', { class: 'rgrid' }), countEl = h('p', { class: 'count-line' });
@@ -399,7 +400,7 @@ export function viewMe() {
   groups.push(acc('app', '📱', 'Application', `Version ${VERSION}, ${navigator.onLine ? 'en ligne' : 'hors ligne'}`, () => h('div', { class: 'form' },
     h('div', { class: 'net-line' }, h('span', { class: 'dot ' + (navigator.onLine ? 'on' : 'off') }), h('span', null, navigator.onLine ? 'Connecté à internet' : 'Hors ligne : tout fonctionne quand même, tes données sont sur ton téléphone.')),
     nav.installPrompt ? btn('Installer l’application', { class: 'btn primary block', onclick: async () => { nav.installPrompt.prompt(); await nav.installPrompt.userChoice.catch(() => {}); nav.installPrompt = null; nav.render(); } }, 'download') : null,
-    h('p', { class: 'muted sm' }, `Mon Frigo ${VERSION}, ${S.cat.list.filter(r => !r.custom).length} recettes. Les recettes « Classique » sont écrites à la main, les « Idées » sont composées à partir de vrais temps de cuisson. L’indice d’équilibre est indicatif.`),
+    h('p', { class: 'muted sm' }, `Mon Frigo ${VERSION}, ${new Set(S.cat.list.filter(r => !r.custom).map(groupKey)).size} recettes. Les recettes « Classique » sont écrites à la main, les « Idées » sont composées à partir de vrais temps de cuisson. L’indice d’équilibre est indicatif.`),
     btn('Revoir l’accueil de bienvenue', { class: 'btn link', onclick: () => openOnboarding() }),
     btn('Réparer l’application', { class: 'btn link', onclick: async () => { if (await confirmSheet({ title: 'Réparer l’application ?', text: 'Je supprime les fichiers gardés en mémoire et je recharge la dernière version. Tes données (stock, courses, recettes…) sont conservées.', ok: 'Réparer' })) { if (window.__frigoRepair) window.__frigoRepair(); else location.reload(); } } }),
     btn('Effacer toutes mes données', { class: 'btn link danger-text', onclick: async () => { if (await confirmSheet({ title: 'Tout effacer ?', text: 'Stock, courses, planning, historique, favoris et recettes perso seront supprimés de ce téléphone. Télécharge une sauvegarde avant si tu veux les garder.', ok: 'Tout effacer', danger: true })) { await resetAll(); toast('Données effacées'); nav.go('home'); setTimeout(() => openOnboarding(), 400); } } }))));
@@ -412,7 +413,7 @@ function openGlobalSearch() {
   const inp = h('input', { class: 'input search', type: 'search', placeholder: 'Recette, produit, ingrédient…', 'aria-label': 'Recherche globale' }); const res = h('div', { class: 'stack' });
   const draw = () => {
     clear(res); const q = inp.value.trim(); if (!q) { res.append(h('p', { class: 'muted sm' }, 'Cherche un ingrédient, par exemple « courgette », pour voir les recettes qui l’utilisent.')); return; }
-    const n = norm(q), stock = S.data.stock.filter(x => norm(x.name).includes(n)).slice(0, 5), recs = search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)).slice(0, 8), ings = kb.suggest(q, 3);
+    const n = norm(q), stock = S.data.stock.filter(x => norm(x.name).includes(n)).slice(0, 5), recs = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 8), ings = kb.suggest(q, 3);
     if (stock.length) res.append(h('h3', { class: 'group-title' }, 'Dans ton stock'), h('div', { class: 'list' }, stock.map(it => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openStockItem(it.id), 250); } }, h('span', { class: 'bullet' }, emo(it)), h('span', { class: 'grow t' }, it.name), h('span', { class: 'muted sm' }, fmtQty(it.qty, it.unit))))));
     if (recs.length) res.append(h('h3', { class: 'group-title' }, 'Recettes'), h('div', { class: 'list' }, recs.map(r => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openRecipe(r.id), 250); } }, plate(r, kb, 'xs'), h('span', { class: 'grow' }, h('span', { class: 't block ellipsis' }, r.t), h('span', { class: 's' }, `${r.m} min, ${r.c.toLowerCase()}${!r.custom && missingEquip(r, S.data.prefs).length ? ` · il faut ${withArticle(missingEquip(r, S.data.prefs))}` : ''}`))))));
     if (ings.length) res.append(h('h3', { class: 'group-title' }, 'Ajouter'), h('div', { class: 'list' }, ings.map(i => h('div', { class: 'item static' }, h('span', { class: 'bullet' }, i.emoji), h('span', { class: 'grow t' }, i.n), btn('Stock', { class: 'btn tonal sm', onclick: () => { s.close(); setTimeout(() => openAddStock({ name: i.n }), 250); } }), btn('Courses', { class: 'btn tonal sm', onclick: () => { A.addShop({ ing: i.id, name: i.n }); toast(`Ajouté aux courses : ${i.n}`); } })))));

@@ -3,7 +3,7 @@ import * as A from './actions.js';
 import { h, btn, openSheet, confirmSheet, toast, stepper, seg, chip, field, plate, meta, tint, clear, haptic, recipeEmoji } from './ui.js';
 import { icon } from './icons.js';
 import { S, mutate, set, ensureIng, rebuildCatalogue } from './state.js';
-import { coverage, scaleIngredients, CUISINES, missingEquip, EQUIP, EQUIP_EMOJI, equipName, equipPlan, lockText } from './recipes.js';
+import { coverage, scaleIngredients, CUISINES, missingEquip, EQUIP, EQUIP_EMOJI, equipName, equipPlan, lockText, versionLabel } from './recipes.js';
 import { withArticle, addEquip } from './equipment.js';
 import { fmtQty, UNITS_UI, canonUnit } from './units.js';
 import { todayISO, addDays, dayName, fmtDateShort, money, uid } from './util.js';
@@ -76,10 +76,18 @@ export function openRecipe(rid, opts = {}) {
     btn(`J’ai ${withArticle(lockKeys)}`, { class: 'btn soft sm', onclick: () => { addEquip(lockKeys); lockEl.remove(); } })) : null;
   // appareil remplacé par un que tu as (frites au four, burger à la poêle…) : comment faire, en une ligne
   const swapEls = r.custom ? [] : equipPlan(r, S.data.prefs).swaps.filter(x => x.tip).map(x => h('p', { class: 'swap-note' }, icon('swap', 16), h('span', null, x.tip)));
-  const body = h('div', { class: 'recipe' }, top, h('div', { class: 'r-body' }, lockEl, ...swapEls, servRow, actions, h('h2', null, 'Ingrédients'), ingBox, h('h2', null, 'Préparation'), steps,
+  // le même plat en plusieurs versions (casserole, Cookeo, Thermomix…) : on passe de l'une à l'autre sans quitter la fiche
+  const vers = r.custom ? null : S.cat.versions(r);
+  const versEl = vers ? h('div', { class: 'r-versions' }, h('span', { class: 'lab' }, 'Version'), seg(vers.map(v => { const l = versionLabel(v), i = l.indexOf(' '); return [v.id, [vers.length > 2 ? null : h('span', { class: 've' }, l.slice(0, i + 1)), l.slice(i + 1)]]; }), r.id, id => { if (id !== r.id) { haptic(8); openRecipe(id, { serv, into: s }); } })) : null;
+  const body = h('div', { class: 'recipe' }, top, h('div', { class: 'r-body' }, versEl, lockEl, ...swapEls, servRow, actions, h('h2', null, 'Ingrédients'), ingBox, h('h2', null, 'Préparation'), steps,
     btn('Déjà cuisiné ? Retirer les ingrédients du stock', { class: 'btn link wrap', onclick: () => { s.close(); setTimeout(() => openFinishCook(rid, serv, { title: 'Repas cuisiné' }), 260); } })));
-  const s = openSheet({ title: r.t, size: 'full r-sheet', content: body, footer: btn('Cuisiner', { class: 'btn primary block big', onclick: () => { s.close(); setTimeout(() => openCook(rid, serv), 260); } }, 'flame') });
-  s.body.addEventListener('scroll', () => s.el.classList.toggle('scrolled', s.body.scrollTop > 170), { passive: true });
+  const footer = btn('Cuisiner', { class: 'btn primary block big', onclick: () => { s.close(); setTimeout(() => openCook(rid, serv), 260); } }, 'flame');
+  let s = opts.into;
+  if (s) { s.setTitle(r.t); s.setContent(body); s.setFooter(footer); s.body.scrollTop = 0; s.el.classList.remove('scrolled'); }   // autre version : même fenêtre
+  else {
+    s = openSheet({ title: r.t, size: 'full r-sheet', content: body, footer });
+    s.body.addEventListener('scroll', () => s.el.classList.toggle('scrolled', s.body.scrollTop > 170), { passive: true });
+  }
   paintFav(); drawIng(); return s;
 }
 

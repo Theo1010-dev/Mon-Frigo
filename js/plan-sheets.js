@@ -4,7 +4,7 @@ import { h, btn, openSheet, toast, stepper, seg, chip, field, empty, tile, clear
 import { icon } from './icons.js';
 import { S, mutate, set, ctx } from './state.js';
 import { todayISO, addDays, norm, dayName } from './util.js';
-import { score, allowed, search, missingEquip, lockText } from './recipes.js';
+import { score, allowed, search, missingEquip, lockText, oneEach } from './recipes.js';
 import { slotName, myDishes, dishEmoji } from './plan.js';
 import { openCustomRecipe, openFinishCook, openRecipe } from './recipe-sheets.js';
 
@@ -50,7 +50,7 @@ export function openQuickMeal(date, slot) {
       if (mine.length) sug.append(h('span', { class: 'lab' }, 'Tes plats habituels'), h('div', { class: 'chips wrap qp-ideas' }, mine.map(n => chip(`${dishEmoji(n)} ${n}`, false, () => add({ note: n }, n)))));
       return;
     }
-    const recs = search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)).slice(0, 5), exact = recs.find(r => norm(r.t) === qn);
+    const recs = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 5), exact = recs.find(r => norm(r.t) === qn);
     sug.append(row(dishEmoji(q), `« ${q} »`, exact ? 'la recette de l’app' + lockTxt(exact) : 'tel quel, sans recette', () => exact ? add({ rid: exact.id }, exact.t) : add({ note: q }, q), 'first'));
     for (const x of myDishes(plan, 40).filter(x => norm(x.name) !== qn && norm(x.name).includes(qn)).slice(0, 3)) sug.append(row(dishEmoji(x.name), x.name, `tes plats, ${x.n} fois`, () => add({ note: x.name }, x.name)));
     for (const r of recs.filter(r => r !== exact)) sug.append(row(recipeEmoji(r, kb), r.t, `recette, ${r.m} min${lockTxt(r)}`, () => add({ rid: r.id }, r.t)));
@@ -69,10 +69,10 @@ function openPlanPicker(date, slot) {
   const row = (r, why) => h('button', { type: 'button', class: 'rec-row', onclick: () => choose(r) }, tile(r, kb, 'sm'), h('div', { class: 'grow' }, h('div', { class: 't' }, r.t), h('div', { class: 'muted sm' }, `${r.m} min, ${r.c.toLowerCase()}${lockTxt(r)}`), why ? h('div', { class: 'why-line' }, why) : null), icon('plus', 20));
   const draw = () => {
     clear(list); let items = [];
-    if (tab === 'sugg') items = S.cat.list.filter(r => allowed(r, S.data.prefs, kb) && r.c !== 'Desserts' && r.c !== 'Petit-déjeuner' && r.mt.some(x => x === 'Déjeuner' || x === 'Dîner')).map(r => [score(r, serv, c), r]).sort((a, b) => b[0].score - a[0].score).slice(0, 12).map(([sc, r]) => [r, sc.why[0]]);
+    if (tab === 'sugg') items = oneEach(S.cat.list.filter(r => allowed(r, S.data.prefs, kb) && r.c !== 'Desserts' && r.c !== 'Petit-déjeuner' && r.mt.some(x => x === 'Déjeuner' || x === 'Dîner')).map(r => [score(r, serv, c), r]).sort((a, b) => b[0].score - a[0].score), x => x[1], S.data.prefs).slice(0, 12).map(([sc, r]) => [r, sc.why[0]]);
     else if (tab === 'fav') items = S.data.fav.map(id => S.cat.get(id)).filter(Boolean).map(r => [r]);
     else if (tab === 'mine') items = S.cat.list.filter(r => r.custom).map(r => [r]);
-    else items = search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)).slice(0, 40).map(r => [r]);
+    else items = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 40).map(r => [r]);
     if (!items.length) list.append(empty(tab === 'fav' ? '💗' : tab === 'mine' ? '👩‍🍳' : '🔍', tab === 'fav' ? 'Aucun favori' : tab === 'mine' ? 'Aucune recette perso' : 'Aucun résultat', tab === 'fav' ? 'Touche le cœur sur une recette pour la retrouver ici.' : tab === 'mine' ? 'Crée la tienne avec le bouton « Ma recette » ci-dessus.' : 'Essaie un autre mot, ou ajoute un repas libre.'));
     for (const [r, why] of items) list.append(row(r, why));
   };

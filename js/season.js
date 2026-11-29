@@ -3,7 +3,7 @@ import { h, btn, openSheet, toast, chip, clear, haptic, tile } from './ui.js';
 import { icon } from './icons.js';
 import { S, ctx } from './state.js';
 import * as A from './actions.js';
-import { score, allowed } from './recipes.js';
+import { score, allowed, oneEach } from './recipes.js';
 import { fmtQty } from './units.js';
 import { nav, resetRUI } from './nav.js';
 import { MOIS } from './util.js';
@@ -52,7 +52,7 @@ export function seasonSection(title) {
 // ---------- fiche d'un produit de saison ----------
 function openSeasonItem(k) {
   const month = new Date().getMonth() + 1, ph = phase(k, month), lots = inStock(k.id), c = ctx();
-  const recs = S.cat.list.filter(r => !r.custom && r.i.some(x => x[0] === k.id) && allowed(r, S.data.prefs, kb)).map(r => [score(r, S.data.prefs.people || 2, c).score, r]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  const recs = oneEach(S.cat.list.filter(r => !r.custom && r.i.some(x => x[0] === k.id) && allowed(r, S.data.prefs, kb)).map(r => [score(r, S.data.prefs.people || 2, c).score, r]).sort((a, b) => b[0] - a[0]).map(x => x[1]), undefined, S.data.prefs);
   const months = h('div', { class: 'sea-months', role: 'img', 'aria-label': `De saison ${rangeText(k.season)}` }, M1.map((l, i) => h('span', { class: (k.season.includes(i + 1) ? 'on' : '') + (i + 1 === month ? ' now' : '') }, l)));
   const s = openSheet({ title: `${k.emoji} ${k.n}`, size: 'tall', content: h('div', { class: 'form' },
     h('div', { class: 'stack' }, months, h('p', { class: 'muted' }, `De saison ${rangeText(k.season)}.` + (ph === 'start' ? ' Elle arrive tout juste sur les étals.' : ph === 'end' ? ' Profites-en, c’est bientôt fini.' : ph === 'full' ? ' C’est le meilleur moment, et souvent le moins cher.' : ''))),
