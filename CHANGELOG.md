@@ -1,5 +1,12 @@
 # Historique des versions de Mon Frigo
 
+## 1.18.1
+- **« Je ne comprends pas » sur une étape courte** (« Cuire le riz. », « Cuire les pâtes. », « Préchauffer le four ») : l'aide explique maintenant comment faire (quantité d'eau, temps, astuces). Elle ne répète plus la liste des ingrédients, déjà affichée sous l'étape.
+- L'assistant explique aussi l'étape d'une recette qu'on lui nomme : « je comprends pas l'étape 2 des crêpes ».
+- **Ticket** : si la somme des prix lus ne correspond pas au total du ticket, un petit message le signale (un prix est sans doute mal lu). « 1 LAIT… » perd son « 1 » devant le nom.
+- **Micro** : si le micro ne capte aucun son, l'assistant le dit (et quoi régler) ; à chaque ouverture de l'assistant, la dictée a droit à un nouvel essai après un échec.
+- Guide de l'appli et textes mis à jour (minuteur, Mange dehors, micro du clavier).
+
 ## 1.18.0
 - **Micro de l'assistant** : un 2e appui arrête toujours l'écoute (le bouton ne reste plus orange). Si la dictée de Chrome ne démarre pas sur le téléphone, l'assistant s'en rend compte au bout de 4 s, dit quoi régler (accès au micro de l'appli Google) et propose le micro du clavier ; après deux échecs, il passe directement au micro du clavier.
 - **Mode cuisine plus propre** : plus de grand vide ni de 4 minuteurs à chaque étape. Un minuteur n'apparaît que si l'étape donne un temps (« mijoter 8 min ») ; sinon, « Minuteur » le propose sur demande. Sous l'étape, ce qu'il faut avec les quantités (« la moitié » quand l'étape le dit).

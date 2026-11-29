@@ -11,7 +11,7 @@ const PRICE_END = /(-?\d{1,4})[.,:](\d{2})\d{0,3}\s*(?:€|eur|e)?\s*(?:[A-Z*]{1
 const ONLY_PRICE = /^(?:€\s*)?-?\d{1,4}[.,:]\d{2}\d{0,3}\s*(?:€|eur)?\s*(?:[A-Z*]{1,2}|\d{1,3})?\s*[^\w\s]?$/i;
 
 function cleanName(raw) {
-  let n = raw.replace(/^[\d\s*#.-]{4,}/, '').replace(/[*#_|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let n = raw.replace(/^[\d\s*#.-]{4,}/, '').replace(/^1\s+(?=[a-zà-ü])/i, '').replace(/[*#_|]+/g, ' ').replace(/\s+/g, ' ').trim();
   // « demi -ecreme » -> « demi-ecreme » ; la marque « U » (Super U) collée à la fin ne sert à rien
   n = n.toLowerCase().replace(/(\w) -(\w)/g, '$1-$2').replace(/\s+[uy]$/, '').replace(/\s+[uy]\s+(?=\d)/, ' '); return n ? n[0].toUpperCase() + n.slice(1) : n;
 }
@@ -62,4 +62,14 @@ export function parseReceipt(text) {
     const n = norm(name), food = !NON_FOOD.test(n);
     return { raw: x.raw, name, price: x.price, qty, unit, food, type: food ? guessType(name) : 'autre' };
   });
+}
+// le total payé lu sur le ticket (pour repérer un prix mal lu), ou null
+export function receiptTotal(text) {
+  let best = null;
+  for (const l of String(text || '').split(/\r?\n/)) {
+    if (!/(total|a payer|à payer)/i.test(l) || /(sous[- ]?total|tva|remise|[eé]conomi|fid[eé]lit)/i.test(l)) continue;
+    const m = [...l.matchAll(/(\d{1,4})\s?[.,:]\s?(\d{2})(?!\d)/g)].pop(); if (!m) continue;
+    const v = num(m[1] + '.' + m[2]); if (v > 0 && v < 2000 && (best == null || v > best)) best = v;
+  }
+  return best;
 }

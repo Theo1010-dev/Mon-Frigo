@@ -5,7 +5,7 @@ import { S, mutate } from './state.js';
 import { ZONES } from './stock.js';
 import { UNITS_UI, canonUnit } from './units.js';
 import { norm, todayISO, addDays, daysBetween, money } from './util.js';
-import { parseReceipt } from './receipt.js';
+import { parseReceipt, receiptTotal } from './receipt.js';
 import { bump } from './rpg.js';
 import { TYPES } from './types.js';
 import { learnProduct, learnBought } from './habits.js';
@@ -25,7 +25,7 @@ export function openReceiptScan() {
       const text = await readReceiptImage(file, (p, t) => { bar.firstChild.style.width = Math.round(p * 100) + '%'; label.textContent = `${t} ${Math.round(p * 100)} %`; });
       const items = parseReceipt(text);
       if (!items.length) { label.textContent = 'Je n’ai trouvé aucun article lisible. Essaie une photo plus nette, à plat et bien éclairée, ou colle le texte.'; choices.hidden = false; return; }
-      s.close(); setTimeout(() => openReceiptReview(items), 260);
+      s.close(); setTimeout(() => openReceiptReview(items, receiptTotal(text)), 260);
     } catch (e) { label.textContent = 'Lecture impossible : ' + (e.message || e); choices.hidden = false; }
   }
   const choices = h('div', { class: 'form' },
@@ -40,12 +40,12 @@ export function openReceiptScan() {
 function openPasteText() {
   const ta = h('textarea', { class: 'input', rows: 10, placeholder: 'LAIT DEMI ECREME 1L   1,05\nPATES 500G   0,89\n…', 'aria-label': 'Texte du ticket' });
   const s = openSheet({ title: 'Coller le texte du ticket', content: h('div', { class: 'form' }, h('p', { class: 'muted sm' }, 'Pratique si ton téléphone sait déjà copier le texte d’une photo (Google Lens par exemple).'), ta),
-    footer: btn('Lire ce texte', { class: 'btn primary block', onclick: () => { const items = parseReceipt(ta.value); if (!items.length) { toast('Aucun article reconnu dans ce texte'); return; } s.close(); setTimeout(() => openReceiptReview(items), 260); } }) });
+    footer: btn('Lire ce texte', { class: 'btn primary block', onclick: () => { const items = parseReceipt(ta.value); if (!items.length) { toast('Aucun article reconnu dans ce texte'); return; } s.close(); setTimeout(() => openReceiptReview(items, receiptTotal(ta.value)), 260); } }) });
 }
 
 const unitSel = v => { const s = h('select', { class: 'input', 'aria-label': 'Unité' }, UNITS_UI.map(u => h('option', { value: u, selected: u === v }, u))); if (!UNITS_UI.includes(v)) s.append(h('option', { value: v, selected: true }, v)); return s; };
 
-function openReceiptReview(items) {
+function openReceiptReview(items, ticketTotal = null) {
   const rows = items.map(it => {
     const ing = kb.resolve(it.name), k = ing && kb.get(ing), t = TYPES[it.type] || TYPES.autre;
     let unit = it.unit ? canonUnit(it.unit) : (k ? (COUNTISH.includes(k.u) ? k.u : 'paquet') : 'pièce');
@@ -86,7 +86,9 @@ function openReceiptReview(items) {
   }
   const total = items.reduce((a, x) => a + x.price, 0);
   const s = openSheet({ title: 'Vérifie ton ticket', size: 'tall', content: h('div', { class: 'form' },
-    h('p', { class: 'muted' }, `J’ai lu ${items.length} article${items.length > 1 ? 's' : ''} (${money(total)}). Corrige ce qui est faux et décoche ce qui ne va pas dans ton stock.`), rows.map(o => o.el)),
+    h('p', { class: 'muted' }, `J’ai lu ${items.length} article${items.length > 1 ? 's' : ''} (${money(total)}). Corrige ce qui est faux et décoche ce qui ne va pas dans ton stock.`),
+    // le total du ticket ne colle pas : un prix est sans doute mal lu (ou il y a une remise)
+    ticketTotal && Math.abs(ticketTotal - total) > 0.05 ? h('p', { class: 'note warn' }, `Le ticket indique ${money(ticketTotal)} au total : un prix est sans doute mal lu (ou il y a une remise). Jette un œil aux prix.`) : null, rows.map(o => o.el)),
     footer: h('div', { class: 'stack' }, rmRow, go) });
   upd();
 }

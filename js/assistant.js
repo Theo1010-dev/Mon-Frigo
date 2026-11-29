@@ -547,9 +547,14 @@ function stepTalk(q) {
   const explain = / (comprends pas|comprend pas|comprenais pas|pige pas|capte pas|pas compris|pas clair|explique|expliquer|explication|plus simple|plus simplement|je suis perdu|suis perdue|ca veut dire quoi|je fais comment|comment je fais|c est quoi cette etape) /.test(t);
   const cues = / (c est bon quand|comment je sais|comment savoir|je sais quand|c est cuit|est ce que c est cuit|c est pret|est ce que c est pret|est ce que c est bon|c est normal|ca doit ressembler|a quoi ca ressemble|quelle couleur|quelle texture) /.test(t);
   if (!photo && !explain && !cues) return null;
-  const r = ck ? S.cat.get(ck.rid) : FOCUS.id ? S.cat.get(FOCUS.id) : null, serv = ck ? ck.serv : S.data.prefs.people || 2;
+  // la recette nommée dans la question (« l'étape 2 des crêpes »), sinon celle en cours de cuisson, sinon celle dont on parlait
+  const named = t.match(/ etape (?:numero |n )?(?:\d{1,2} )?(?:de la recette |du |des |de la |de l |de |d )(.+?) $/);
+  const rn = named && !/^(ma|ta|cette|la) recette$/.test(named[1].trim()) ? basicDish(named[1]) : null;
+  const cooking = ck && (!rn || rn.id === ck.rid);
+  const r = rn || (ck ? S.cat.get(ck.rid) : FOCUS.id ? S.cat.get(FOCUS.id) : null), serv = cooking ? ck.serv : S.data.prefs.people || 2;
+  if (rn) FOCUS.id = rn.id;
   const m = t.match(/ etape (?:numero |n )?(\d{1,2}) /) || t.match(/ (\d{1,2})(?:ere|re|er|eme|e) etape /) || t.match(/ (premiere|deuxieme|troisieme|quatrieme|cinquieme|sixieme|derniere) etape /);
-  let idx = ck ? ck.step : null;
+  let idx = cooking ? ck.step : null;
   if (m) { const n = /^\d+$/.test(m[1]) ? +m[1] - 1 : m[1] === 'derniere' ? (r ? r.p.length - 1 : 0) : ['premiere', 'deuxieme', 'troisieme', 'quatrieme', 'cinquieme', 'sixieme'].indexOf(m[1]); if (n >= 0) idx = n; }
   if (photo) {
     const head = P('Je ne peux pas voir les photos : je fonctionne sans internet, directement sur ton téléphone 📵 Mais je peux te dire à quoi ça doit ressembler.');
@@ -565,6 +570,7 @@ function stepTalk(q) {
   const out = [P(B(`Étape ${ex.n} sur ${ex.total}`), ` de ${r.t}, en plus simple :`)];
   out.push(ex.parts.length > 1 ? h('ol', { class: 'bot-list' }, ex.parts.map(x => h('li', null, x))) : P(ex.text));
   if (ex.ings.length) out.push(P(B('Il te faut : '), ex.ings.map(([n, qq], i) => `${i ? n.toLowerCase() : n} ${qq}`).join(', '), '.'));
+  for (const x of ex.how) out.push(P(...rich(x)));
   for (const d of ex.terms) out.push(P(...rich(d)));
   for (const x of ex.temps) out.push(P('🌡️ ', x));
   if (ex.cues.length) out.push(P('👀 ', ...rich(ex.cues[0])));
@@ -668,26 +674,29 @@ export function openAssistant(question) {
   const keyboardMic = why => { inp.focus(); reply([why ? P(why) : null, P(why ? 'Sinon, touche le ' : 'Pour parler, touche le ', B('micro de ton clavier'), kbWhere, ' et parle : ta question s’écrit toute seule. Ça marche sur tous les téléphones.')]); };
   const MIC_ERR = {
     'not-allowed': IOS ? 'Sur iPhone, la dictée intégrée à l’appli n’est pas toujours permise.' : 'Le micro est bloqué pour Mon Frigo. Pour l’autoriser : dans Chrome, ⋮ → Paramètres → Paramètres des sites → Micro, puis autorise theo1010-dev.github.io.',
-    'no-speech': 'Je n’ai rien entendu 🤔 Touche le micro, attends qu’il devienne orange, puis parle.', network: 'La dictée intégrée a besoin d’internet.', 'audio-capture': 'Je ne trouve pas de micro sur ce téléphone.',
+    'no-speech': 'Je n’ai rien entendu 🤔 Touche le micro, attends qu’il change de couleur, puis parle.', network: 'La dictée intégrée a besoin d’internet.', 'audio-capture': 'Je ne trouve pas de micro sur ce téléphone.',
+    deaf: 'Je n’ai rien entendu. Si tu as bien parlé, c’est que le micro ne capte rien : souvent, l’appli Google n’a pas le droit d’utiliser le micro (Paramètres du téléphone → Applis → Google → Autorisations → Micro).',
     stuck: 'La dictée de Chrome ne démarre pas sur ce téléphone. Souvent, c’est l’appli Google qui n’a pas le droit d’utiliser le micro : Paramètres du téléphone → Applis → Google → Autorisations → Micro.',
+    off: 'La dictée intégrée ne marche pas sur ce téléphone pour l’instant.',
     other: 'La dictée intégrée n’a pas marché.' };
   MIC_ERR['service-not-allowed'] = MIC_ERR['not-allowed'];
   // une écoute à la fois ; « stop » la termine quoi qu'il arrive (sur certains téléphones, le moteur ne prévient jamais qu'il a fini)
-  let listening = null;
+  let listening = null; micFails = Math.min(micFails, 1);   // à chaque ouverture, la dictée intégrée a droit à un nouvel essai
   const mic = h('button', { type: 'button', class: 'btn soft chat-mic', 'aria-label': 'Parler', onclick: () => {
     if (listening) { listening.tapAgain(); return; }   // deuxième appui : on arrête tout de suite
-    if (!SR || micFails >= 2) { keyboardMic(SR && micFails >= 2 ? MIC_ERR.stuck : null); return; }
+    if (!SR || micFails >= 2) { keyboardMic(SR ? MIC_ERR.off : null); return; }
     if (!navigator.onLine) { keyboardMic(MIC_ERR.network); return; }
-    const ph = inp.placeholder; let heard = '', err = null, started = false, ended = false, timer = 0, r = null;
+    const ph = inp.placeholder; let heard = '', err = null, started = false, sound = false, ended = false, timer = 0, r = null;
     const wait = ms => { clearTimeout(timer); timer = setTimeout(() => stop(started ? (heard ? null : 'no-speech') : 'stuck'), ms); };
     const stop = why => {
       if (ended) return; ended = true; clearTimeout(timer); listening = null;
       mic.classList.remove('on'); mic.setAttribute('aria-label', 'Parler'); inp.placeholder = ph;
-      if (r) { r.onstart = r.onaudiostart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} }
+      if (r) { r.onstart = r.onaudiostart = r.onsoundstart = r.onspeechstart = r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} }
       const q = heard.trim();
       if (q) { micFails = 0; inp.value = ''; ask(q, { voice: true }); return; }
       if (why === 'cancel' || why === 'aborted') return;
-      if (why === 'stuck') micFails++;
+      if (why === 'no-speech' && started && !sound) why = 'deaf';   // aucun son capté : le micro n'arrive pas jusqu'à la dictée
+      if (why === 'stuck' || why === 'deaf') micFails++;
       keyboardMic(MIC_ERR[why] || MIC_ERR.other);
     };
     listening = { tapAgain: () => stop(heard ? null : started ? 'cancel' : 'stuck'), cancel: () => { heard = ''; stop('cancel'); } };
@@ -696,6 +705,7 @@ export function openAssistant(question) {
       try { speechSynthesis.cancel(); } catch {}
       r = new SR(); r.lang = 'fr-FR'; r.interimResults = micFails === 0; r.maxAlternatives = 1; r.continuous = false;   // 2e essai sans texte en direct : certains moteurs Android ne le gèrent pas
       r.onstart = r.onaudiostart = () => { if (!started) { started = true; wait(10000); } };
+      r.onsoundstart = r.onspeechstart = () => { sound = true; };
       r.onresult = e => { started = true; heard = [...e.results].map(x => x[0].transcript).join(''); inp.value = heard; wait(e.results[e.results.length - 1].isFinal ? 1500 : 6000); };
       r.onerror = e => { err = e.error || 'other'; };
       r.onend = () => stop(heard ? null : err || 'no-speech');

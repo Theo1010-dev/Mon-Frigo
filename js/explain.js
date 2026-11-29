@@ -1,7 +1,7 @@
 // Expliquer une étape plus simplement, et dire à quoi ça ressemble quand c'est bon. Tout hors ligne, à partir du texte de l'étape.
 // Utilisé par le mode cuisine (« Je ne comprends pas », « C'est bon quand ? ») et par l'assistant (« j'ai pas compris l'étape 2 »).
 import { norm } from './util.js';
-import { GLOSSARY } from './know.js';
+import { GLOSSARY, know } from './know.js';
 import { fmtQty } from './units.js';
 import { scaleIngredients } from './recipes.js';
 
@@ -100,8 +100,14 @@ export function stepIngredients(r, text, serv, kb) {
   }
   return out;
 }
-// tout pour une étape : petites actions, quantités, mots expliqués, températures, repères
+// une étape très courte (« Cuire le riz. », « Préchauffer le four à 180 °C. ») : la façon de faire, tirée du savoir de cuisine
+const HOW_VERB = /^(cuire|faire cuire|monter|préchauffer|griller|faire griller|rôtir|pocher|blanchir|saisir|faire un caramel|faire une béchamel)\b/i;
+export function stepHow(text) {
+  const t = String(text).trim(); if (t.split(/\s+/).length > 7 || !HOW_VERB.test(t)) return [];
+  const k = know(t); return k && !k.app && !k.small && !k.conv && !k.keep ? k.lines : [];
+}
+// tout pour une étape : petites actions, quantités, mots expliqués, températures, façon de faire, repères
 export function explainStep(r, idx, serv, kb) {
   const text = r.p[idx] || '';
-  return { n: idx + 1, total: r.p.length, text, parts: simpleParts(text), ings: stepIngredients(r, text, serv, kb), terms: stepTerms(text), temps: stepTemps(text), cues: doneCues(text) };
+  return { n: idx + 1, total: r.p.length, text, parts: simpleParts(text), ings: stepIngredients(r, text, serv, kb), terms: stepTerms(text), temps: stepTemps(text), how: stepHow(text), cues: doneCues(text) };
 }

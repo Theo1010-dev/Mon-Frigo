@@ -771,7 +771,7 @@ with sync_playwright() as p:
         micb = sheet().locator('.chat-mic'); micb.click(); pg.wait_for_timeout(300); assert 'on' in micb.get_attribute('class'), 'micro allumé'
         micb.dispatch_event('click'); pg.wait_for_timeout(300); assert 'on' not in micb.get_attribute('class') and 'micro de ton clavier' in sheet().locator('.msg.bot').last.inner_text(), 'deuxième appui = arrêt'
         micb.click(); pg.wait_for_timeout(4500); assert 'on' not in micb.get_attribute('class') and 'ne démarre pas' in sheet().locator('.msg.bot').last.inner_text(), 'arrêt tout seul'
-        n0 = sheet().locator('.msg.bot').count(); micb.click(); pg.wait_for_timeout(400); assert 'on' not in micb.get_attribute('class') and sheet().locator('.msg.bot').count() == n0 + 1, 'ensuite : micro du clavier direct'
+        n0 = sheet().locator('.msg.bot').count(); micb.click(); pg.wait_for_timeout(400); assert 'on' not in micb.get_attribute('class') and sheet().locator('.msg.bot').count() == n0 + 1 and 'ne marche pas sur ce téléphone' in sheet().locator('.msg.bot').last.inner_text(), 'ensuite : micro du clavier direct'
         close_sheets(); tab('recipes'); pg.locator('.view input').first.fill('carbonara'); pg.wait_for_timeout(600)
         pg.locator('.rec', has_text='Pâtes carbonara').first.click(); pg.wait_for_timeout(600); sheet().get_by_role('button', name='Cuisiner').click(); pg.wait_for_timeout(600)
         sheet().get_by_role('button', name='🤔 Je ne comprends pas').click(); pg.wait_for_timeout(300)

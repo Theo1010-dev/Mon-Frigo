@@ -109,6 +109,7 @@ QUESTIONS = [
     ("je n'ai pas de parmesan", ['Emmental', 'Fromage râpé']),
     ("je n'ai pas de poivre", ['relever']),
     ("je comprends pas l'étape 2", ['De quelle recette']),
+    ("je comprends pas l'étape 1 des burritos au boeuf", ['Étape 1 sur 4', 'riz']),
     ("je peux t'envoyer une photo de mon plat ?", ['photos']),
     ("c'est quoi un roux", ['farine']),
     ("ça veut dire quoi faire suer les oignons", ['sans les colorer']),

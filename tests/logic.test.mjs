@@ -10,7 +10,7 @@ import { know, knowNear, convert as kconvert, KNOW_WORDS } from '../js/know.js';
 import { missingEquip, EQUIP, equipPlan, lockText } from '../js/recipes.js';
 import { guessType, TYPES } from '../js/types.js';
 import { explainStep, doneCues, simpleParts, stepTerms, stepTemps, stepIngredients } from '../js/explain.js';
-import { parseReceipt } from '../js/receipt.js';
+import { parseReceipt, receiptTotal } from '../js/receipt.js';
 
 const kb = new KB(JSON.parse(fs.readFileSync('data/ingredients.json', 'utf8')));
 const cat = new Catalogue(JSON.parse(fs.readFileSync('data/recipes.json', 'utf8')), kb);
@@ -298,5 +298,6 @@ t('ticket : codes TVA en chiffres (Super U), bruit de lecture, prix sur la ligne
   const split = parseReceipt('E.LECLERC\nPAIN DE MIE NATURE\n1,25 €\nRIZ LONG 1KG 1,39 €\nCAROTTES 1KG\n1,15\nTOTAL A PAYER\n20,42 €');
   eq(split.map(x => [x.name, x.price]), [['Pain de mie nature', 1.25], ['Riz long', 1.39], ['Carottes', 1.15]]);
   eq(parseReceipt('TVA 5,5 % 1,02\n29.11.2026 19:12\nVISA 12,40').length, 0, 'pas d’article dans les lignes de service');
+  eq([receiptTotal(superU), receiptTotal('SOUS-TOTAL 3,00\nREMISE -1,00\nTOTAL A PAYER\n2,00 €'), receiptTotal('TOTAL A PAYER 20,42 €\nTVA 5,5% 1,02'), receiptTotal('rien')], [null, null, 20.42, null]);
 });
 console.log(`\n${pass} tests réussis, ${fail} échecs`); process.exit(fail ? 1 : 0);

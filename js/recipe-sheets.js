@@ -21,10 +21,11 @@ const rich = t => String(t).split(/\*\*/).map((x, i) => i % 2 ? h('strong', null
 function stepHelp(ex) {
   const out = [];
   if (ex.parts.length > 1) out.push(h('p', { class: 'sh-t' }, 'En plus simple :'), h('ol', null, ex.parts.map(p => h('li', null, p))));
-  if (ex.ings.length) out.push(h('p', { class: 'sh-t' }, 'Ce qu’il te faut pour cette étape :'), h('ul', null, ex.ings.map(([n, q]) => h('li', null, `${n} : ${q}`))));
+  // les quantités sont déjà affichées sous l'étape : pas de doublon ici
+  if (ex.how.length) out.push(h('p', { class: 'sh-t' }, 'Comment faire :'), ...ex.how.map(x => h('p', null, ...rich(x))));
   for (const d of ex.terms) out.push(h('p', null, ...rich(d)));
   for (const t of ex.temps) out.push(h('p', null, '🌡️ ', t));
-  if (!out.length) out.push(h('p', null, 'Cette étape se fait en un seul geste : lis-la jusqu’au bout, prépare ce qu’il faut à côté, et prends ton temps. Tu peux lancer un minuteur juste en dessous.'));
+  if (!out.length) out.push(h('p', null, 'Cette étape se fait en un seul geste : lis-la jusqu’au bout, prépare ce qu’il faut à côté, et prends ton temps. Le bouton « Minuteur » t’aide pour le temps.'));
   out.push(h('button', { type: 'button', class: 'linkish sh-ask', onclick: () => nav.ask() }, 'Toujours pas clair ? Demande à l’assistant, il sait où tu en es.'));
   return out;
 }
