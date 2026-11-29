@@ -2,7 +2,7 @@
 import { addDays, weekStart, norm, uid, daysBetween } from './util.js';
 import { toGrams, fromGrams, canonUnit } from './units.js';
 import { available, matchKey, consume } from './stock.js';
-import { scaleIngredients, allowed, score, coverage, findSub } from './recipes.js';
+import { scaleIngredients, allowed, score, coverage, findSub, totalTime } from './recipes.js';
 import { SPOONISH } from './kb.js';
 
 export const SLOTS = [['lunch', 'Midi'], ['dinner', 'Soir']];
@@ -84,7 +84,7 @@ export function autoPlan(plan, days, ctx, cat, opts = {}) {
       if (used.has(r.vg || r.id)) continue;   // une seule version d'un même plat dans la semaine
       const sc = score(r, serv, { ...ctx, stock: vstock });
       let v = sc.score - recentCats.slice(-3).filter(c => c === r.c).length * 14 + (opts.random ? Math.random() * 40 : 0);
-      if (slot === 'lunch' && r.m > 35) v -= 8;
+      if (slot === 'lunch' && totalTime(r) > 35) v -= 8;
       if (!best || v > best.v) best = { v, r };
     }
     if (!best) continue;
@@ -113,7 +113,7 @@ export function clearFridge(cat, ctx, max = 3) {
     for (const x of info) {
       if (chosen.includes(x) || (x.r.vg && chosen.some(c => c.r.vg === x.r.vg))) continue; const gain = [...x.uses].filter(u => !covered.has(u)).length;
       if (needGain && !gain) continue;
-      const v = gain * 10 + x.cov.ratio * 8 - x.cov.missing.length * 4 - (x.r.m > 60 ? 3 : 0) - chosen.filter(c => c.r.c === x.r.c).length * 3;
+      const v = gain * 10 + x.cov.ratio * 8 - x.cov.missing.length * 4 - (totalTime(x.r) > 60 ? 3 : 0) - chosen.filter(c => c.r.c === x.r.c).length * 3;
       if (!best || v > best.v) best = { x, v };
     }
     if (!best) break; chosen.push(best.x); best.x.uses.forEach(u => covered.add(u));

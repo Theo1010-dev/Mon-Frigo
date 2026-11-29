@@ -52,7 +52,7 @@ def recipes():
       ["pates", "epinards", "ricotta", ("ail", 1), ("parmesan", 0.5), ("huile-olive", 0.5)],
       [COOK_PASTA, "Faire tomber les épinards 3 min dans l'huile d'olive avec l'ail haché.", "Ajouter la ricotta et un peu d'eau de cuisson, mélanger jusqu'à obtenir une sauce lisse. Saler, poivrer.", "Mélanger avec les pâtes et servir avec le parmesan."], "Italienne")
     P("Pâtes bolognaise", "Pâtes", 40, ["plaques"], ["pâtes", "familial", "boeuf"],
-      ["pates", "boeuf-hache", "tomate-concassee", "oignon", "carotte", ("ail", 1), ("huile-olive", 0.5), "herbes-provence"],
+      ["pates", "boeuf-hache", "tomate-concassee", "oignon", ("carotte", 0.35), ("ail", 1), ("huile-olive", 0.5), "herbes-provence"],
       ["Éplucher et râper la carotte, émincer l'oignon, hacher l'ail.", "Faire revenir l'oignon et la carotte 5 min dans l'huile d'olive, puis ajouter la viande hachée et l'émietter 6 min jusqu'à ce qu'elle soit colorée.",
        "Ajouter l'ail, la tomate concassée et les herbes. Saler, poivrer, couvrir et laisser mijoter 20 min à feu doux.", COOK_PASTA, "Servir les pâtes nappées de sauce bolognaise."], "Italienne")
     P("Pâtes au chorizo et poivron", "Pâtes", 30, ["plaques"], ["pâtes", "épicé"],
@@ -83,7 +83,7 @@ def recipes():
       ["pates", "lait", ("fromage-rape", 1.5), ("beurre", 1), ("farine", 0.3)],
       [COOK_PASTA, "Faire fondre le beurre dans une casserole, ajouter la farine et remuer 1 min. Verser le lait petit à petit en fouettant, jusqu'à ce que la sauce épaississe (5 min).", "Hors du feu, ajouter le fromage râpé, saler, poivrer et mélanger jusqu'à ce qu'il soit fondu.", "Mélanger avec les pâtes. Servir tel quel ou gratiner 10 min au four à 200 °C."], "Américaine")
     P("Lasagnes à la bolognaise", "Plats au four", 85, ["four", "plaques"], ["four", "familial", "boeuf", "batch"],
-      ["lasagnes", "boeuf-hache", "tomate-concassee", "bechamel", "oignon", "carotte", ("fromage-rape", 1), ("huile-olive", 0.5), ("ail", 1)],
+      ["lasagnes", "boeuf-hache", "tomate-concassee", "bechamel", "oignon", ("carotte", 0.35), ("fromage-rape", 1), ("huile-olive", 0.5), ("ail", 1)],
       ["Faire revenir l'oignon et la carotte râpée 5 min dans l'huile d'olive, ajouter la viande hachée 6 min, puis l'ail et la tomate. Saler, poivrer, mijoter 15 min.", "Préchauffer le four à 190 °C.",
        "Dans un plat, alterner : un peu de sauce, des feuilles de lasagnes, de la sauce, de la béchamel. Répéter 3 fois en terminant par de la béchamel.", "Parsemer de fromage râpé et enfourner 40 min, jusqu'à ce que le dessus soit gratiné. Laisser reposer 10 min avant de servir."], "Italienne", diff="Intermédiaire")
 

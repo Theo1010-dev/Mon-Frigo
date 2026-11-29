@@ -208,6 +208,20 @@ with sync_playwright() as p:
         sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400); sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400)
         close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
 
+    @step('Variantes de garniture (curry : une carte, garniture au choix) et temps d’attente affiché (tiramisu)')
+    def _():
+        tab('recipes'); pg.fill('input[aria-label="Rechercher une recette"]', 'curry de boeuf lait de coco'); pg.wait_for_timeout(600)
+        cards = pg.locator('.rec', has_text='variantes'); assert cards.count() == 1, [e.inner_text() for e in pg.locator('.rec').all()]
+        cards.first.click(); pg.wait_for_timeout(600); chips = sheet().locator('.r-versions .chips.scroll .chip')
+        assert sheet().locator('.r-versions .lab').inner_text() == 'Variante' and chips.count() >= 5, chips.count()
+        sheet().locator('.r-versions .chip', has_text='Brocolis').click(); pg.wait_for_timeout(500)
+        assert sheet().locator('h1').inner_text() == 'Curry de bœuf et brocolis au lait de coco', sheet().locator('h1').inner_text()
+        close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', 'tiramisu'); pg.wait_for_timeout(600)
+        assert '25 min + 4 h' in pg.locator('.rec', has_text='Tiramisu').first.inner_text()
+        pg.locator('.rec', has_text='Tiramisu').first.click(); pg.wait_for_timeout(600)
+        assert '25 min + 4 h au frais' in sheet().locator('.r-top').inner_text(), sheet().locator('.r-top').inner_text()[:200]
+        close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
+
     @step('Recettes : moments du repas (apéro, entrées, desserts…) puis « tout effacer »')
     def _():
         for name, key in [('Apéro', 'Apéritif'), ('Entrées', 'Entrée'), ('Desserts', None)]:

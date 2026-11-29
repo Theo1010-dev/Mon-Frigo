@@ -60,13 +60,21 @@ export function lockText(r, prefs) {
 }
 
 // version d'un plat : l'appareil qui la distingue (« 🍲 Cookeo », « 🔥 Plaques »)
-const VERSION_KEYS = ['cookeo', 'thermomix', 'air_fryer', 'micro-ondes', 'barbecue', 'gaufrier', 'raclette', 'four', 'plaques'];
-export function versionLabel(r) { const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🧊 Sans cuisson'; }
+const VERSION_KEYS = ['cookeo', 'thermomix', 'air_fryer', 'micro-ondes', 'barbecue', 'gaufrier', 'raclette', 'four', 'plaques', 'mixeur'];
+export function versionLabel(r) { if (r.vl) return r.vl; const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🥄 Classique'; }
+// « 3 versions » (d'appareil) ou « 5 variantes » (de garniture)
+export const versionWord = (g, n = g.length) => `${n} ${g.some(x => x.vl) ? 'variante' : 'version'}${n > 1 ? 's' : ''}`;
+// durée : préparation + attente (« 20 min + 3 h au frais »), et le total pour les filtres « rapide »
+const hm = m => m >= 1440 ? `${Math.round(m / 1440)} jour${m >= 2880 ? 's' : ''}` : m >= 480 ? '1 nuit' : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+const REST = { frais: 'au frais', congel: 'au congélateur', marinade: 'de marinade', 'levée': 'de levée', repos: 'de repos' };
+export const durTxt = (r, long = false) => `${r.m} min` + (r.rp ? ` + ${hm(r.rp)}${long ? ' ' + REST[r.rk || 'repos'] : ''}` : '');
+export const totalTime = r => r.m + (r.rp || 0);
 // une seule carte par plat dans une liste : la version que tu as choisie la dernière fois, sinon celle qui te va le mieux (faisable
 // avec tes appareils, sans remplacement ; si tu as un Cookeo, un Thermomix ou un air fryer, sa version passe devant)
 const MULTI = ['cookeo', 'thermomix', 'air_fryer'];
-const fit = (r, p) => { if (!p) return r.id === r.vg ? 1 : 0; if ((p.vers || {})[r.vg] === r.id) return 100;   // la version que tu as choisie la dernière fois
-  const pl = equipPlan(r, p), eq = p.equip || []; return (pl.missing.length ? 0 : 8) + (pl.swaps.length ? 0 : 4) + ((r.e || []).some(k => MULTI.includes(k) && eq.includes(k)) ? 2 : 0) + (r.id === r.vg ? 1 : 0); };
+// (variantes de garniture : à égalité, la mieux classée reste, celle qui utilise ton stock)
+const fit = (r, p) => { const base = !r.vl && r.id === r.vg ? 1 : 0; if (!p) return base; if ((p.vers || {})[r.vg] === r.id) return 100;   // la version que tu as choisie la dernière fois
+  const pl = equipPlan(r, p), eq = p.equip || []; return (pl.missing.length ? 0 : 8) + (pl.swaps.length ? 0 : 4) + ((r.e || []).some(k => MULTI.includes(k) && eq.includes(k)) ? 2 : 0) + base; };
 export function oneEach(list, get = x => x, prefs = null) {
   const pos = new Map(), out = [];
   for (const x of list) {
@@ -80,8 +88,10 @@ export const groupKey = r => r.vg || r.id;
 export class Catalogue {
   constructor(list, kb) { this.kb = kb; this.setList(list); }
   setList(list) {
-    this.list = list.map(r => this.prepare(r));
-    this.byId = new Map(this.list.map(r => [r.id, r]));
+    // toutes les recettes (« all ») restent lisibles par leur identifiant ; les doublons (« dup ») ne sont plus proposés dans les listes
+    this.all = list.map(r => this.prepare(r));
+    this.list = this.all.filter(r => !r.dup);
+    this.byId = new Map(this.all.map(r => [r.id, r]));
     // le même plat en plusieurs versions d'appareil (casserole, Cookeo, Thermomix…) : la version de base d'abord
     this.groups = new Map();
     for (const r of this.list) if (r.vg) { const g = this.groups.get(r.vg) || []; if (r.id === r.vg) g.unshift(r); else g.push(r); this.groups.set(r.vg, g); }
@@ -240,8 +250,9 @@ function scoreRaw(r, servings, ctx) {
     const kf = kb.get(first.id), nmf = kb.name(first.id, first.id).toLowerCase(), art = !kf ? '' : kf.g.endsWith('p') ? 'les ' : /^[aeiouyhéèêàâîôûœ]/i.test(nmf) && !kf.hasp ? "l'" : kf.g === 'f' ? 'la ' : 'le ';
     why.push([`Utilise ${art}${nmf} qui ${(kf && kf.g.endsWith('p') ? (first.expiring <= 0 ? "expirent aujourd'hui" : first.expiring === 1 ? 'expirent demain' : 'expirent bientôt') : (first.expiring <= 0 ? "expire aujourd'hui" : first.expiring === 1 ? 'expire demain' : 'expire bientôt'))}`, 4]);
   }
-  if (r.m <= 20) { s += 8; why.push([`Rapide (${r.m} min)`, 1]); } else if (r.m <= 30) s += 4; else if (r.m > 75) s -= 6;
-  if (prefs.maxTime && r.m > prefs.maxTime) s -= 12;
+  const tt = totalTime(r);   // attente au frais comprise : un tiramisu n'est pas « rapide » pour ce soir
+  if (tt <= 20) { s += 8; why.push([`Rapide (${r.m} min)`, 1]); } else if (tt <= 30) s += 4; else if (tt > 75) s -= 6;
+  if (prefs.maxTime && tt > prefs.maxTime) s -= 12;
   if (fav.includes(r.id)) { s += 10; why.push(['Dans tes favoris', 2]); }
   const rt = ratings[r.id]; if (rt) { s += (rt - 3) * 6; if (rt >= 4) why.push([`Tu l'as notée ${rt}/5`, 2]); }
   const last = lastCooked(history).get(r.id);

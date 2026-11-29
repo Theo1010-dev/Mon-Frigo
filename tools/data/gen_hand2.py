@@ -112,16 +112,16 @@ def recipes():
     P("Falafels, semoule et sauce yaourt", "Plats", 25, ["four"], ["végétarien"],
       ["falafels", "semoule", "yaourt", "concombre", "citron", "menthe"],
       ["Réchauffer les falafels 10 min au four à 200 °C. Hydrater la semoule 5 min dans l'eau bouillante salée.", "Mélanger le yaourt, le concombre râpé, la menthe, le jus du citron, du sel et du poivre.", "Servir les falafels sur la semoule avec la sauce."], "Orientale")
-    P("Houmous maison", "Accompagnements", 10, ["mixeur"], ["végétarien", "économique", "froid"],
+    P("Houmous maison", "Salades", 10, ["mixeur"], ["apéritif", "végétarien", "économique", "sans cuisson"],
       ["pois-chiches", "citron", ("ail", 0.5), ("huile-olive", 1.5), ("cumin", 0.5)],
-      ["Égoutter les pois chiches en gardant 5 cl de leur jus.", "Mixer les pois chiches avec le jus du citron, l'ail, le cumin, l'huile d'olive, du sel et un peu de jus de conserve, jusqu'à une purée lisse.", "Servir avec du pain pita ou des bâtonnets de légumes."], "Orientale", meal=("Déjeuner", "Dîner", "Goûter"))
+      ["Égoutter les pois chiches en gardant 5 cl de leur jus.", "Mixer les pois chiches avec le jus du citron, l'ail, le cumin, l'huile d'olive, du sel et un peu de jus de conserve, jusqu'à une purée lisse.", "Servir avec du pain pita ou des bâtonnets de légumes."], "Orientale", meal=("Apéritif", "Entrée", "Goûter"))
 
     # ---------- DESSERTS ----------
     P("Gâteau au yaourt", "Desserts", 50, ["four"], ["dessert", "four", "végétarien", "économique"],
       ["yaourt", ("sucre", 2), ("farine", 2), "levure", ("oeufs", 0.75), ("huile-olive", 1.5)],
       ["Préchauffer le four à 180 °C. Beurrer et fariner un moule.", "Vider le yaourt dans un saladier : le pot sert de mesure. Ajouter 2 pots de sucre, les œufs et mélanger.", "Ajouter 3 pots de farine mélangée à la levure, puis 1/2 pot d'huile. Mélanger sans trop travailler la pâte.", "Verser dans le moule et enfourner 35 min : la lame d'un couteau doit ressortir sèche."], "Française", meal=D, serv=6)
     P("Pâte à crêpes et crêpes", "Desserts", 30, ["plaques"], ["dessert", "végétarien", "économique"],
-      [("farine", 2), ("oeufs", 0.75), ("lait", 2.5), ("sucre", 0.3), ("beurre", 0.5)],
+      [("farine", 2), ("oeufs", 0.75), ("lait", 2.5), ("sucre", 0.3), ("beurre", 1.5)],
       ["Verser la farine dans un saladier, creuser un puits et y casser les œufs. Fouetter en versant le lait peu à peu pour éviter les grumeaux.", "Ajouter le sucre et le beurre fondu. Laisser reposer 30 min si possible.", "Cuire chaque crêpe 1 min de chaque côté dans une poêle chaude légèrement huilée. Garnir de sucre, citron, chocolat ou confiture."], "Française", meal=D, serv=4)
     P("Pancakes moelleux", "Desserts", 25, ["plaques"], ["dessert", "végétarien", "petit-déjeuner"],
       [("farine", 1.5), ("lait", 1.5), ("oeufs", 0.5), "levure", ("sucre", 0.4), ("beurre", 0.5)],
@@ -139,19 +139,19 @@ def recipes():
       [("pomme", 1.5), ("cannelle", 0.5), ("sucre", 0.3)],
       ["Éplucher les pommes et les couper en morceaux.", "Les mettre dans une casserole avec 5 cl d'eau, la cannelle et le sucre. Couvrir et cuire 15 à 20 min à feu doux.", "Écraser à la fourchette pour une texture rustique ou mixer pour une compote lisse."], "Française", meal=D)
     P("Mousse au chocolat", "Desserts", 20, [], ["dessert", "végétarien", "gourmand"],
-      ["chocolat", ("oeufs", 0.75), ("sucre", 0.3), ("beurre", 0.3)],
+      [("chocolat", 2), ("oeufs", 1.5), ("sucre", 0.5), ("beurre", 1)],
       ["Faire fondre le chocolat avec le beurre au bain-marie ou 1 min 30 au micro-ondes, laisser tiédir.", "Séparer les blancs des jaunes. Incorporer les jaunes au chocolat.", "Monter les blancs en neige ferme avec le sucre, puis les incorporer délicatement en 3 fois.", "Répartir dans des verrines et réfrigérer au moins 3 h."], "Française", meal=D, serv=4)
     P("Riz au lait", "Desserts", 45, ["plaques"], ["dessert", "végétarien", "économique"],
-      [("riz", 0.5), ("lait", 4), ("sucre", 0.5), "vanille"],
+      [("riz", 0.67), ("lait", 4), ("sucre", 1), "vanille"],
       ["Rincer le riz et le verser dans le lait froid avec le sucre et la vanille.", "Porter à frémissement puis cuire 30 à 35 min à feu très doux en remuant souvent, jusqu'à ce que le riz soit fondant et la crème épaisse.", "Servir tiède ou froid, avec du caramel ou de la confiture."], "Française", meal=D, serv=4)
     P("Fondant au chocolat", "Desserts", 30, ["four"], ["dessert", "four", "végétarien", "gourmand"],
-      ["chocolat", ("beurre", 1.5), ("sucre", 0.8), ("oeufs", 0.75), ("farine", 0.3)],
+      [("chocolat", 2), ("beurre", 5), ("sucre", 1.5), ("oeufs", 0.75), ("farine", 0.4)],
       ["Préchauffer le four à 180 °C. Faire fondre le chocolat avec le beurre.", "Fouetter les œufs avec le sucre, ajouter le chocolat fondu puis la farine.", "Verser dans un moule beurré et cuire 15 min : le centre doit rester coulant. Laisser tiédir 5 min avant de démouler."], "Française", meal=D, serv=4)
     P("Banana bread", "Desserts", 65, ["four"], ["dessert", "four", "végétarien", "anti-gaspillage"],
       [("banane", 1.5), ("farine", 1.5), ("sucre", 0.8), ("oeufs", 0.5), ("beurre", 1.5), "levure"],
       ["Préchauffer le four à 180 °C. Écraser les bananes bien mûres à la fourchette.", "Mélanger avec le beurre fondu, le sucre et les œufs. Ajouter la farine et la levure.", "Verser dans un moule à cake beurré. Cuire 45 à 50 min : un couteau doit ressortir sec."], "Américaine", meal=D, serv=6)
     P("Cookies aux pépites de chocolat", "Desserts", 30, ["four"], ["dessert", "four", "végétarien", "gourmand"],
-      [("farine", 1.5), ("beurre", 1.5), ("sucre", 1), ("oeufs", 0.25), ("chocolat", 1), "levure"],
+      [("farine", 1.5), ("beurre", 5), ("sucre", 1.7), ("oeufs", 0.25), ("chocolat", 1), ("levure", 0.5)],
       ["Préchauffer le four à 180 °C. Mélanger le beurre mou avec le sucre, puis l'œuf.", "Ajouter la farine, la levure et le chocolat haché grossièrement.", "Former des boules, les poser espacées sur une plaque et cuire 10 à 12 min : ils doivent rester mous au centre."], "Américaine", meal=D, serv=6)
     P("Gâteau aux carottes", "Desserts", 55, ["four"], ["dessert", "four", "végétarien"],
       ["carotte", ("farine", 1.2), ("sucre", 1), ("oeufs", 0.75), ("huile-olive", 1.5), "levure", ("cannelle", 0.5), "noix"],

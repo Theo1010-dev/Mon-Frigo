@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { S, set, setPref, mutate, ctx, exportAll, resetAll, VERSION } from './state.js';
 import * as A from './actions.js';
 import { ZONES, status, statusText, expiringSoon, sortStock } from './stock.js';
-import { score, allowed, search, seasonal, MOMENTS, inMoment, cuisineFamily, missingEquip, equipName, EQUIP_EMOJI, lockText, swapLabel, oneEach, groupKey } from './recipes.js';
+import { score, allowed, search, seasonal, MOMENTS, inMoment, cuisineFamily, missingEquip, equipName, EQUIP_EMOJI, lockText, swapLabel, oneEach, groupKey, durTxt, totalTime, versionWord } from './recipes.js';
 import { SLOTS, clearFridge, dishEmoji } from './plan.js';
 import { fmtQty, toGrams } from './units.js';
 import { todayISO, fmtDateLong, fmtDateShort, money, daysBetween, norm } from './util.js';
@@ -87,7 +87,7 @@ export function viewHome() {
   if (planned && !planned.done && S.cat.get(planned.rid)) {
     const r = S.cat.get(planned.rid);
     el.append(h('section', { class: 'hero', style: tint(r) }, h('div', { class: 'hero-top' }, h('div', { class: 'grow' }, h('p', { class: 'kicker' }, tx('planned', { moment: slotTxt })), h('h2', null, r.t)), plate(r, kb, 'lg')),
-      meta([['clock', `${r.m} min`], ['users', `${planned.serv} pers.`]]),
+      meta([['clock', durTxt(r)], ['users', `${planned.serv} pers.`]]),
       h('div', { class: 'hero-actions' }, btn('Cuisiner', { class: 'btn primary grow', onclick: () => openCook(r.id, planned.serv) }, 'flame'), btn('Voir', { class: 'btn soft', onclick: () => openRecipe(r.id, { serv: planned.serv }) }))));
   } else {
     const top = topRecipes(6);
@@ -95,7 +95,7 @@ export function viewHome() {
       const { r, sc } = top[heroIdx % top.length];
       el.append(h('section', { class: 'hero', style: tint(r) },
         h('button', { type: 'button', class: 'hero-top', onclick: () => openRecipe(r.id), 'aria-label': `Voir la recette ${r.t}` }, h('div', { class: 'grow' }, h('p', { class: 'kicker' }, tx('idea', { moment: slotTxt })), h('h2', null, r.t)), plate(r, kb, 'lg')),
-        meta([['clock', `${r.m} min`], r.costKnown && r.costPer > 0 ? ['coin', `≈ ${money(r.costPer)} par pers.`] : null]),
+        meta([['clock', durTxt(r)], r.costKnown && r.costPer > 0 ? ['coin', `≈ ${money(r.costPer)} par pers.`] : null]),
         sc.why.length ? h('ul', { class: 'why' }, sc.why.slice(0, 2).map(w => h('li', null, icon('check', 16), h('span', null, w)))) : null,
         h('div', { class: 'hero-actions' }, btn('Voir la recette', { class: 'btn primary grow', onclick: () => openRecipe(r.id) }), btn('', { class: 'btn soft', 'aria-label': 'Autre idée', title: 'Autre idée', onclick: () => { learnSkip(r.id); heroIdx++; haptic(6); nav.render(); } }, 'swap'))));
     }
@@ -198,14 +198,14 @@ function computeRecipes() {
   if (RUI.equip.size) list = list.filter(r => (r.e || []).some(e => RUI.equip.has(e)) || (RUI.equip.has('none') && !r.custom && !(r.e || []).length));
   const Q = RUI.quick;
   if (RUI.moment !== 'all') list = list.filter(r => inMoment(r, RUI.moment));
-  if (Q.fast) list = list.filter(r => r.m <= 20); if (Q.chef) list = list.filter(r => r.d !== 'Facile' || (r.g || []).includes('week-end')); if (Q.season) { const mo = parseInt(todayISO().slice(5, 7)); list = list.filter(r => seasonal(r, kb, mo)); } if (Q.veg) list = list.filter(r => r.veg); if (Q.fav) list = list.filter(r => S.data.fav.includes(r.id)); if (Q.mine) list = list.filter(r => r.custom);
+  if (Q.fast) list = list.filter(r => totalTime(r) <= 20); if (Q.chef) list = list.filter(r => r.d !== 'Facile' || (r.g || []).includes('week-end')); if (Q.season) { const mo = parseInt(todayISO().slice(5, 7)); list = list.filter(r => seasonal(r, kb, mo)); } if (Q.veg) list = list.filter(r => r.veg); if (Q.fav) list = list.filter(r => S.data.fav.includes(r.id)); if (Q.mine) list = list.filter(r => r.custom);
   if (Q.cheap) list = list.filter(r => r.costKnown && r.costPer <= 1.5);
   if (Q.never) { const done = new Set(S.data.history.map(x => x.rid)); list = list.filter(r => !done.has(r.id)); }
-  if (RUI.cats.size) list = list.filter(r => RUI.cats.has(r.c)); if (RUI.cuis.size) list = list.filter(r => RUI.cuis.has(cuisineFamily(r))); if (RUI.maxTime) list = list.filter(r => r.m <= RUI.maxTime);
+  if (RUI.cats.size) list = list.filter(r => RUI.cats.has(r.c)); if (RUI.cuis.size) list = list.filter(r => RUI.cuis.has(cuisineFamily(r))); if (RUI.maxTime) list = list.filter(r => totalTime(r) <= RUI.maxTime);
   let sc = list.map(r => ({ r, sc: score(r, p.people || 2, c), lock: r.custom ? [] : missingEquip(r, p) }));
   if (Q.myEquip) sc = sc.filter(x => !x.lock.length);
   if (Q.cook) sc = sc.filter(x => !x.lock.length && x.sc.cov.all && x.sc.cov.total > 0); if (Q.anti) sc = sc.filter(x => !x.lock.length && x.sc.cov.expiringUsed.length > 0);
-  if (RUI.sort === 'rapide') sc.sort((a, b) => a.r.m - b.r.m); else if (RUI.sort === 'eco') sc.sort((a, b) => a.r.costPer - b.r.costPer); else if (RUI.sort === 'az') sc.sort((a, b) => a.r.t.localeCompare(b.r.t, 'fr')); else if (!RUI.q.trim()) sc.sort((a, b) => b.sc.score - a.sc.score);
+  if (RUI.sort === 'rapide') sc.sort((a, b) => totalTime(a.r) - totalTime(b.r)); else if (RUI.sort === 'eco') sc.sort((a, b) => a.r.costPer - b.r.costPer); else if (RUI.sort === 'az') sc.sort((a, b) => a.r.t.localeCompare(b.r.t, 'fr')); else if (!RUI.q.trim()) sc.sort((a, b) => b.sc.score - a.sc.score);
   // un plat en plusieurs versions (casserole, Cookeo, Thermomix…) : une seule carte, la version qui te va le mieux
   return oneEach([...sc.filter(x => !x.lock.length), ...sc.filter(x => x.lock.length)], x => x.r, p);
 }
@@ -219,7 +219,7 @@ function recCard({ r, sc, lock }) {
   const heart = h('button', { type: 'button', class: 'heart' + (fav ? ' on' : ''), 'aria-label': fav ? 'Retirer des favoris' : 'Ajouter aux favoris', 'aria-pressed': String(fav), onclick: e => { e.stopPropagation(); A.toggleFav(r.id); haptic(8); } }, icon('heart', 20));
   if (fav) heart.querySelector('svg').setAttribute('fill', 'currentColor');
   return h('div', { class: 'rec' + (lock && lock.length ? ' locked' : ''), role: 'button', tabindex: '0', onclick: () => openRecipe(r.id), onkeydown: e => { if (e.key === 'Enter') openRecipe(r.id); } }, plate(r, kb, 'lg'), heart,
-    h('div', { class: 'strong clamp3' }, r.t), meta([['clock', `${r.m} min`], r.custom ? ['edit', 'Perso'] : null, S.cat.versions(r) ? ['copy', `${S.cat.versions(r).length} versions`] : null, !lock || !lock.length ? (sw => sw ? ['swap', sw] : null)(swapLabel(r, S.data.prefs)) : null]), covEl);
+    h('div', { class: 'strong clamp3' }, r.t), meta([['clock', durTxt(r)], r.custom ? ['edit', 'Perso'] : null, S.cat.versions(r) ? ['copy', versionWord(S.cat.versions(r))] : null, !lock || !lock.length ? (sw => sw ? ['swap', sw] : null)(swapLabel(r, S.data.prefs)) : null]), covEl);
 }
 export function viewRecipes() {
   const el = h('div', { class: 'view' }), list = h('div', { class: 'rgrid' }), countEl = h('p', { class: 'count-line' });
@@ -256,7 +256,7 @@ export function openClearFridge() {
     : res.urgent === 1 ? `${res.chosen.length > 1 ? 'Ces recettes utilisent' : 'Cette recette utilise'} ton produit qui va périmer dans les 5 jours (${res.urgentNames[0].toLowerCase()}).`
     : `Ces recettes utilisent ${res.covered} de tes ${res.urgent} produits qui vont périmer dans les 5 jours.`;
   const rows = res.chosen.map(({ r, uses, missing }) => h('button', { type: 'button', class: 'rec-row', onclick: () => { s.close(); setTimeout(() => openRecipe(r.id), 260); } }, plate(r, kb, 'sm'),
-    h('div', { class: 'grow' }, h('div', { class: 't' }, r.t), uses.length ? h('div', { class: 'why-line' }, 'Utilise : ' + uses.join(', ').toLowerCase()) : null, h('div', { class: 'muted sm' }, `${r.m} min` + (missing ? `, il manque ${missing} produit${missing > 1 ? 's' : ''}` : ', tu as tout'))), icon('right', 18)));
+    h('div', { class: 'grow' }, h('div', { class: 't' }, r.t), uses.length ? h('div', { class: 'why-line' }, 'Utilise : ' + uses.join(', ').toLowerCase()) : null, h('div', { class: 'muted sm' }, durTxt(r) + (missing ? `, il manque ${missing} produit${missing > 1 ? 's' : ''}` : ', tu as tout'))), icon('right', 18)));
   const s = openSheet({ title: 'Vider le frigo', size: 'tall', content: h('div', { class: 'form' }, h('p', { class: 'muted' }, intro), h('div', { class: 'picker-list' }, rows.length ? rows : empty('🧊', 'Aucune idée', 'Ajoute quelques produits à ton stock.'))),
     footer: res.chosen.length ? btn('Ajouter ces repas à ma semaine', { class: 'btn primary block', onclick: () => { const r = A.planInNextSlots(res.chosen.map(x => x.r.id)); s.close(); toast(`${r.placed} repas ajoutés dans tes prochains créneaux libres`, { undo: () => set('plan', r.before) }); } }, 'calendar') : null });
 }
@@ -415,7 +415,7 @@ function openGlobalSearch() {
     clear(res); const q = inp.value.trim(); if (!q) { res.append(h('p', { class: 'muted sm' }, 'Cherche un ingrédient, par exemple « courgette », pour voir les recettes qui l’utilisent.')); return; }
     const n = norm(q), stock = S.data.stock.filter(x => norm(x.name).includes(n)).slice(0, 5), recs = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 8), ings = kb.suggest(q, 3);
     if (stock.length) res.append(h('h3', { class: 'group-title' }, 'Dans ton stock'), h('div', { class: 'list' }, stock.map(it => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openStockItem(it.id), 250); } }, h('span', { class: 'bullet' }, emo(it)), h('span', { class: 'grow t' }, it.name), h('span', { class: 'muted sm' }, fmtQty(it.qty, it.unit))))));
-    if (recs.length) res.append(h('h3', { class: 'group-title' }, 'Recettes'), h('div', { class: 'list' }, recs.map(r => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openRecipe(r.id), 250); } }, plate(r, kb, 'xs'), h('span', { class: 'grow' }, h('span', { class: 't block ellipsis' }, r.t), h('span', { class: 's' }, `${r.m} min, ${r.c.toLowerCase()}${!r.custom && missingEquip(r, S.data.prefs).length ? ` · il faut ${withArticle(missingEquip(r, S.data.prefs))}` : ''}`))))));
+    if (recs.length) res.append(h('h3', { class: 'group-title' }, 'Recettes'), h('div', { class: 'list' }, recs.map(r => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openRecipe(r.id), 250); } }, plate(r, kb, 'xs'), h('span', { class: 'grow' }, h('span', { class: 't block ellipsis' }, r.t), h('span', { class: 's' }, `${durTxt(r)}, ${r.c.toLowerCase()}${!r.custom && missingEquip(r, S.data.prefs).length ? ` · il faut ${withArticle(missingEquip(r, S.data.prefs))}` : ''}`))))));
     if (ings.length) res.append(h('h3', { class: 'group-title' }, 'Ajouter'), h('div', { class: 'list' }, ings.map(i => h('div', { class: 'item static' }, h('span', { class: 'bullet' }, i.emoji), h('span', { class: 'grow t' }, i.n), btn('Stock', { class: 'btn tonal sm', onclick: () => { s.close(); setTimeout(() => openAddStock({ name: i.n }), 250); } }), btn('Courses', { class: 'btn tonal sm', onclick: () => { A.addShop({ ing: i.id, name: i.n }); toast(`Ajouté aux courses : ${i.n}`); } })))));
     if (!stock.length && !recs.length && !ings.length) res.append(empty('🔍', 'Aucun résultat', `Rien pour « ${q} ».`, btn(`Ajouter « ${q} » au stock`, { class: 'btn soft', onclick: () => { s.close(); setTimeout(() => openAddStock({ name: q }), 250); } }, 'plus')));
   };

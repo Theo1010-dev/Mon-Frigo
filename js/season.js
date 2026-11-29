@@ -3,7 +3,7 @@ import { h, btn, openSheet, toast, chip, clear, haptic, tile } from './ui.js';
 import { icon } from './icons.js';
 import { S, ctx } from './state.js';
 import * as A from './actions.js';
-import { score, allowed, oneEach } from './recipes.js';
+import { score, allowed, oneEach, durTxt } from './recipes.js';
 import { fmtQty } from './units.js';
 import { nav, resetRUI } from './nav.js';
 import { MOIS } from './util.js';
@@ -62,7 +62,7 @@ function openSeasonItem(k) {
       btn('J’en ai acheté', { class: 'btn tonal', onclick: () => { s.close(); setTimeout(() => openAddStock({ name: k.n }), 260); } }, 'plus')),
     recs.length ? h('div', { class: 'stack' }, h('h3', { class: 'group-title' }, `Recettes avec ${k.n.toLowerCase()}`, h('span', { class: 'n' }, recs.length)),
       h('div', { class: 'list' }, recs.slice(0, 4).map(r => h('button', { type: 'button', class: 'item', onclick: () => { s.close(); setTimeout(() => openRecipe(r.id), 260); } },
-        tile(r, kb, 'sm'), h('span', { class: 'grow' }, h('span', { class: 't block ellipsis' }, r.t), h('span', { class: 's' }, `${r.m} min, ${r.c.toLowerCase()}`)), icon('right', 18)))),
+        tile(r, kb, 'sm'), h('span', { class: 'grow' }, h('span', { class: 't block ellipsis' }, r.t), h('span', { class: 's' }, `${durTxt(r)}, ${r.c.toLowerCase()}`)), icon('right', 18)))),
       recs.length > 4 ? btn(`Voir les ${recs.length} recettes`, { class: 'btn link', onclick: () => { s.close(); resetRUI(k.n); setTimeout(() => nav.go('recipes'), 260); } }) : null) : null) });
 }
 // ---------- calendrier mois par mois ----------

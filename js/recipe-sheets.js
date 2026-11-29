@@ -3,7 +3,7 @@ import * as A from './actions.js';
 import { h, btn, openSheet, confirmSheet, toast, stepper, seg, chip, field, plate, meta, tint, clear, haptic, recipeEmoji } from './ui.js';
 import { icon } from './icons.js';
 import { S, mutate, set, setPref, ensureIng, rebuildCatalogue } from './state.js';
-import { coverage, scaleIngredients, CUISINES, missingEquip, EQUIP, EQUIP_EMOJI, equipName, equipPlan, lockText, versionLabel } from './recipes.js';
+import { coverage, scaleIngredients, CUISINES, missingEquip, EQUIP, EQUIP_EMOJI, equipName, equipPlan, lockText, versionLabel, durTxt } from './recipes.js';
 import { withArticle, addEquip } from './equipment.js';
 import { fmtQty, UNITS_UI, canonUnit } from './units.js';
 import { todayISO, addDays, dayName, fmtDateShort, money, uid } from './util.js';
@@ -60,11 +60,11 @@ export function openRecipe(rid, opts = {}) {
     if (cov.missing.length) ingBox.append(btn(`Ajouter ${cov.missing.length > 1 ? `les ${cov.missing.length} produits manquants` : 'le produit manquant'} aux courses`, { class: 'btn soft block', onclick: () => { const n = A.addMissingToShop(cov.missing); toast(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses` : 'Déjà dans tes courses'); } }, 'cart'));
   }
   const top = h('div', { class: 'r-top', style: tint(r) }, plate(r, kb, 'xxl'), h('h1', null, r.t),
-    meta([['clock', `${r.m} min`], ['utensils', r.d], r.costKnown && r.costPer > 0 ? ['coin', `≈ ${money(r.costPer)} par pers.`] : null, r.custom && !(r.e || []).length ? null : ['flame', appliances(r)]]),
+    meta([['clock', durTxt(r, true)], ['utensils', r.d], r.costKnown && r.costPer > 0 ? ['coin', `≈ ${money(r.costPer)} par pers.`] : null, r.custom && !(r.e || []).length ? null : ['flame', appliances(r)]]),
     h('div', { class: 'badges' }, h('span', { class: 'badge' }, SOURCE_LABEL[r.o] || 'Recette'), h('span', { class: 'badge' }, r.c), r.veg ? h('span', { class: 'badge ok' }, 'Végétarien') : null, h('span', { class: 'badge', title: 'Indice d’équilibre indicatif, pas un avis nutritionnel' }, r.bal.label)));
   const servRow = h('div', { class: 'serv-row' }, h('h2', null, 'Pour'), stepper(serv, { min: 1, max: 12, fmt: v => `${v} personne${v > 1 ? 's' : ''}`, onChange: v => { serv = v; drawIng(); } }));
   const share = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Partager la recette', onclick: async () => {
-    const txt = `${r.t} (${serv} pers., ${r.m} min)\n\nIngrédients :\n` + scaleIngredients(r, serv).map(([id, q, u]) => `- ${ingName(id)} : ${fmtQty(q, u)}`).join('\n') + '\n\nPréparation :\n' + r.p.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n\nRecette Mon Frigo';
+    const txt = `${r.t} (${serv} pers., ${durTxt(r, true)})\n\nIngrédients :\n` + scaleIngredients(r, serv).map(([id, q, u]) => `- ${ingName(id)} : ${fmtQty(q, u)}`).join('\n') + '\n\nPréparation :\n' + r.p.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n\nRecette Mon Frigo';
     try { if (navigator.share) { await navigator.share({ title: r.t, text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(txt); toast('Recette copiée : colle-la dans un message'); } catch { toast('Partage indisponible sur ce navigateur'); } } }, icon('share', 21));
   const actions = h('div', { class: 'r-actions' }, favBtn, share, btn('Planifier', { class: 'btn soft', onclick: () => openPlanFromRecipe(r, () => serv) }, 'calendar'),
@@ -78,7 +78,15 @@ export function openRecipe(rid, opts = {}) {
   const swapEls = r.custom ? [] : equipPlan(r, S.data.prefs).swaps.filter(x => x.tip).map(x => h('p', { class: 'swap-note' }, icon('swap', 16), h('span', null, x.tip)));
   // le même plat en plusieurs versions (casserole, Cookeo, Thermomix…) : on passe de l'une à l'autre sans quitter la fiche
   const vers = r.custom ? null : S.cat.versions(r);
-  const versEl = vers ? h('div', { class: 'r-versions' }, h('span', { class: 'lab' }, 'Version'), seg(vers.map(v => { const l = versionLabel(v), i = l.indexOf(' '); return [v.id, [vers.length > 2 ? null : h('span', { class: 've' }, l.slice(0, i + 1)), l.slice(i + 1)]]; }), r.id, id => { if (id !== r.id) { haptic(8); setPref({ vers: { ...(S.data.prefs.vers || {}), [r.vg]: id } }); openRecipe(id, { serv, into: s }); } })) : null;
+  let versEl = null;
+  if (vers) {
+    const go = id => { if (id !== r.id) { haptic(8); setPref({ vers: { ...(S.data.prefs.vers || {}), [r.vg]: id } }); openRecipe(id, { serv, into: s }); } };
+    const isVar = vers.some(v => v.vl);   // variantes de garniture (pois chiches : courgettes, brocolis…) ou versions d'appareil (plaques, Cookeo…)
+    versEl = h('div', { class: 'r-versions' }, h('span', { class: 'lab' }, isVar ? 'Variante' : 'Version'), !isVar && vers.length <= 3
+      ? seg(vers.map(v => { const l = versionLabel(v), i = l.indexOf(' '); return [v.id, [vers.length > 2 ? null : h('span', { class: 've' }, l.slice(0, i + 1)), l.slice(i + 1)]]; }), r.id, go)   // 3 versions : le nom seul, pour que tout tienne
+      : h('div', { class: 'chips scroll' }, vers.map(v => chip(versionLabel(v), v.id === r.id, () => go(v.id)))));   // une seule ligne qui défile, la variante choisie bien en vue
+    const on = versEl.querySelector('.chips.scroll .chip.on'); if (on) requestAnimationFrame(() => { const row = on.parentElement; row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; });
+  }
   const body = h('div', { class: 'recipe' }, top, h('div', { class: 'r-body' }, versEl, lockEl, ...swapEls, servRow, actions, h('h2', null, 'Ingrédients'), ingBox, h('h2', null, 'Préparation'), steps,
     btn('Déjà cuisiné ? Retirer les ingrédients du stock', { class: 'btn link wrap', onclick: () => { s.close(); setTimeout(() => openFinishCook(rid, serv, { title: 'Repas cuisiné' }), 260); } })));
   const footer = btn('Cuisiner', { class: 'btn primary block big', onclick: () => { s.close(); setTimeout(() => openCook(rid, serv), 260); } }, 'flame');

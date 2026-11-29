@@ -60,7 +60,7 @@ def omelettes():
         if cooked: steps.append("Chauffer un filet d'huile d'olive dans une poêle. " + " ".join(FILL[x][0] for x in cooked) + " Réserver la garniture.")
         raw = [FILL[x][0] for x in (a, b) if not FILL[x][1] and FILL[x][0]]
         if raw: steps.append(" ".join(raw))
-        steps.append("Battre les œufs en omelette avec du poivre et une pincée de sel" + (" (pas plus : " + d(salty[0]) + (" sont" if plural(salty[0]) else " est") + " déjà salé" + ("s" if plural(salty[0]) else "") + ")." if salty else "."))
+        steps.append("Battre les œufs en omelette avec du poivre et une pincée de sel" + (" (pas plus : " + d(salty[0]) + (" sont" if plural(salty[0]) else " est") + " déjà salé" + ("e" if K[salty[0]]["g"].startswith("f") else "") + ("s" if plural(salty[0]) else "") + ")." if salty else "."))
         steps.append("Faire fondre le beurre dans la poêle à feu moyen, verser les œufs et remuer 30 secondes. Répartir la garniture" + (" et le fromage râpé" if "fromage-rape" in (a, b) else "") + " et laisser prendre 2 à 3 min.")
         steps.append("Plier l'omelette en deux et servir aussitôt, avec une salade verte.")
         t = 10 + (12 if 'pomme-de-terre' in (a, b) else 6 if cooked else 0)
@@ -142,7 +142,8 @@ def gnocchis():
                 fin.append({'tomate-cerise': "ajouter les tomates cerises coupées en deux 2 min", 'mozzarella': "ajouter la mozzarella en dés hors du feu", 'parmesan': "parsemer de parmesan râpé",
                             'fromage-bleu': "ajouter le gorgonzola en morceaux et laisser fondre 1 min", 'ricotta': "ajouter la ricotta par cuillerées", 'feta': "parsemer de feta émiettée",
                             'chevre': "ajouter le chèvre en morceaux et laisser fondre 1 min", 'tomate': "ajouter les tomates en dés 3 min", 'jambon': "ajouter le jambon en lanières 1 min"}.get(x, f"ajouter {d(x)}"))
-        steps.append("Remettre la garniture cuite dans la poêle, " + ", puis ".join(fin) + ". Poivrer et servir aussitôt." if cooked else cap(", puis ".join(fin)) + ". Poivrer et servir aussitôt.")
+        if cooked: steps.append("Remettre la garniture cuite dans la poêle" + (", " + ", puis ".join(fin) if fin else "") + ". Poivrer et servir aussitôt.")
+        else: steps.append(cap(", puis ".join(fin)) + ". Poivrer et servir aussitôt.")
         out.append(mk(title, "Pâtes", 20, ["plaques"], ["gnocchis"] + cooktime_tag(20), ings, steps, "Italienne"))
     return out
 
@@ -158,8 +159,12 @@ def risottos():
         ings = [q('riz-risotto', 1), q('oignon', 0.5), q('bouillon', 1.5), q('beurre', 1), q(a, 0.7), q(b, 0.5 if b in CHEESES else 0.6)]
         if 'parmesan' not in (a, b): ings.append(q('parmesan', 0.5))
         steps = ["Faire chauffer le bouillon (75 cl) et le garder frémissant. Émincer l'oignon." + (" " + prep if prep else "")]
-        early = {'poireau': "Ajouter le poireau avec l'oignon.", 'potimarron': "Ajouter le potimarron avec le riz.", 'chorizo': "Faire dorer le chorizo et le poivron 4 min avant l'oignon.", 'lardons': "Faire dorer les lardons 4 min avant l'oignon.", 'poulet': "Faire dorer le poulet 5 min, le réserver, puis cuire les champignons 5 min avant l'oignon."}
-        steps.append("Faire fondre la moitié du beurre, faire suer l'oignon 3 min sans coloration. " + " ".join(early[x] for x in (a, b) if x in early) + " Ajouter le riz et le nacrer 2 min en remuant.".strip())
+        # ce qui dore avant l'oignon, ce qui cuit avec lui, ce qui va avec le riz : dans l'ordre où on le fait
+        first = {'chorizo': "faire dorer le chorizo et le poivron 4 min", 'lardons': "faire dorer les lardons 4 min", 'poulet': "faire dorer le poulet 5 min et le réserver, puis cuire les champignons 5 min"}
+        pre = [first[x] for x in (a, b) if x in first]
+        onion = "faire suer l'oignon" + (" et le poireau" if 'poireau' in (a, b) else "") + " 3 min sans coloration"
+        steps.append("Faire fondre la moitié du beurre" + (", " + ", ".join(pre) + ". Ajouter l'oignon et le" + (" faire suer avec le poireau" if 'poireau' in (a, b) else " faire suer") + " 3 min sans coloration." if pre else ", " + onion + ".")
+                     + (" Ajouter le riz et le potimarron et les nacrer 2 min en remuant." if 'potimarron' in (a, b) else " Ajouter le riz et le nacrer 2 min en remuant."))
         late = {'courgette': "la courgette 8 min avant la fin", 'asperges': "les asperges 8 min avant la fin", 'petits-pois': "les petits pois 5 min avant la fin", 'epinards': "les épinards 2 min avant la fin",
                 'tomate': "les tomates 5 min avant la fin", 'saumon': "le saumon 4 min avant la fin", 'crevettes': "les crevettes 4 min avant la fin", 'champignons': "les champignons 6 min avant la fin" if a == 'champignons' else None, 'poulet': "le poulet 5 min avant la fin"}
         lt = [late[x] for x in (a, b) if late.get(x)]

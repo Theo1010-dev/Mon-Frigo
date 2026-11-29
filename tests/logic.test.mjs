@@ -7,7 +7,7 @@ import { buildShopping, needsFor, mergeShopping, autoPlan, weekDays, weekStart, 
 import { fmtNum, addDays } from '../js/util.js';
 import { intent, findIngs, findWhen, leftover, shopItems, findWish, isFollowUp, findPeople, findDiet, prefWords, chatNorm, fixTypos, makeVocab, splitRequests, BRAIN_WORDS } from '../js/brain.js';
 import { know, knowNear, convert as kconvert, KNOW_WORDS } from '../js/know.js';
-import { missingEquip, EQUIP, equipPlan, lockText, oneEach, versionLabel } from '../js/recipes.js';
+import { missingEquip, EQUIP, equipPlan, lockText, oneEach, versionLabel, versionWord, durTxt, totalTime } from '../js/recipes.js';
 import { guessType, TYPES } from '../js/types.js';
 import { explainStep, doneCues, simpleParts, stepTerms, stepTemps, stepIngredients } from '../js/explain.js';
 import { parseReceipt, receiptTotal } from '../js/receipt.js';
@@ -303,6 +303,27 @@ t('un plat en plusieurs versions d’appareil : une seule carte, la bonne versio
   const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)), res = autoPlan({}, days, { kb, stock: [], prefs: { people: 2, equip: ['plaques', 'four', 'cookeo', 'thermomix'], likes: [], dislikes: [] }, today: TODAY, history: [], ratings: {} }, cat, { random: true });
   const keys = Object.values(res.plan).flatMap(d => Object.values(d)).filter(e => e.rid).map(e => { const r = cat.get(e.rid); return r.vg || r.id; });
   eq(keys.length, new Set(keys).size, 'doublon dans la semaine');
+});
+t('catalogue : variantes de garniture, versions fusionnées, doublons cachés, temps d’attente', () => {
+  // un curry en série : une seule carte, la garniture au choix
+  const cb = cat.list.find(r => r.t === 'Curry de bœuf et courgettes au lait de coco'), g = cat.versions(cb);
+  eq(g.length >= 5 && g.every(r => r.vl && r.vg === cb.vg), true); eq(versionWord(g).endsWith('variantes'), true); eq(versionLabel(cb), 'Courgettes');
+  eq(versionWord(cat.versions(cat.list.find(r => r.t === 'Riz au lait'))), '3 versions');
+  // les versions d'appareil d'un velouté rejoignent ses variantes : une seule carte
+  const vp = cat.versions(cat.list.find(r => r.t === 'Velouté de potimarron'));
+  eq(['Nature', 'Cookeo', 'Thermomix', 'Lait de coco'].every(l => vp.some(r => versionLabel(r) === l)), true);
+  // à égalité, la variante la mieux classée reste (celle qui utilise ton stock), pas la « base »
+  const two = g.slice(0, 2).reverse(); eq(oneEach(two, undefined, { equip: ['plaques'] })[0].id, two[0].id);
+  // doublon : caché des listes, mais toujours lisible (favoris, semaine, historique)
+  const dupe = cat.all.find(r => r.t === 'Omelette au jambon et au fromage');
+  eq([!!dupe.dup, cat.list.includes(dupe), cat.get(dupe.id) === dupe], [true, false, true]);
+  // temps d'attente : affiché à part, compté dans le total pour « rapide »
+  const tira = cat.list.find(r => r.t === 'Tiramisu');
+  eq([durTxt(tira), durTxt(tira, true), totalTime(tira) >= 240], ['25 min + 4 h', '25 min + 4 h au frais', true]);
+  eq(durTxt(cat.list.find(r => r.t === 'Bircher muesli'), true).endsWith('1 nuit au frais'), true);
+  eq(durTxt(cat.list.find(r => r.t === 'Omelette jambon-fromage')), '10 min');
+  // les appareils suivent les étapes : un gratin qui précuit à l'eau bouillante demande aussi les plaques
+  eq(cat.list.find(r => r.t === 'Gratin de brocoli au jambon à la béchamel').e.includes('plaques'), true);
 });
 t('ticket : codes TVA en chiffres (Super U), bruit de lecture, prix sur la ligne suivante', () => {
   // texte tel que lu sur une vraie photo : codes « 11 », code collé au prix, « : » au lieu de la virgule, « 1! »

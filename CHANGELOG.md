@@ -1,5 +1,20 @@
 # Historique des versions de Mon Frigo
 
+## 1.19.0 — gros tri des recettes
+- **Toutes les recettes relues, une par une, par un contrôle automatique** (doublons, appareils, temps, quantités, fautes) : 0 remarque à la fin.
+- **Fini les listes pleines de recettes presque pareilles** : les currys, nouilles sautées, poêlées et veloutés faits en série n'ont plus qu'une carte par plat (« Curry de bœuf au lait de coco : 9 variantes »). Dans la fiche, « Variante » permet de choisir la garniture (courgettes, brocolis, épinards…) sur une ligne qui défile.
+- Les versions d'appareil d'un velouté rejoignent ses variantes : « Velouté de potimarron » = Nature, Cookeo, Thermomix, Courgette, Crème, Lait de coco, sur une seule carte.
+- **48 nouvelles recettes** (1 336 en tout, dont 851 écrites à la main) :
+  - des versions Cookeo, Thermomix, air fryer, four et barbecue des plats les plus faits : pot-au-feu, navarin, ratatouille, bœuf carottes, porc au caramel, butter chicken, purée, soupe de légumes, bourguignon, chili, blanquette, houmous, mousse au chocolat, gâteau au yaourt, frites, poulet rôti, saumon, camembert rôti, ailes de poulet, arancini, cookies, mini pizzas, keftas, yakitori… ;
+  - des classiques qui manquaient : carottes Vichy, petits pois-carottes, épinards à la crème, courgettes sautées, flammekueche, spaghetti aglio e olio, dos de cabillaud au beurre citronné, poulet au gingembre, pitas façon gyros, petit-déjeuner anglais.
+- **Le temps d'attente est enfin affiché** : « Tiramisu : 25 min + 4 h au frais », « Bircher : 10 min + 1 nuit au frais », « Pâte à crêpes : + 30 min de repos ». Les filtres « Rapide » et la durée max en tiennent compte (un dessert qui doit passer 4 h au frigo n'est plus proposé comme « rapide » pour ce soir).
+- **Doublons cachés** (omelette jambon-fromage en double, pizza chèvre-miel, fondant au chocolat, cannellonis…) : ils ne sont plus proposés, mais restent lisibles s'ils étaient dans tes favoris, ta semaine ou ton historique.
+- **Appareils corrigés** : 103 recettes qui demandaient de faire revenir, bouillir ou gratiner sans le dire dans leur matériel (gratins, pizzas, quiches…) l'indiquent maintenant.
+- **Quantités corrigées** sur des classiques : mousse au chocolat (200 g de chocolat pour 4), fondant au chocolat, cookies, riz au lait, pâte à crêpes, bolognaise et lasagnes (une carotte, pas trois).
+- **Textes corrigés** : risottos (l'ordre des étapes), gnocchis (« , . »), « la feta est déjà salée », houmous rangé avec les apéros.
+- « Cuisine du monde » précisée pour 42 recettes (wraps, bols, porridge, granola…), qui comptent maintenant dans le passeport des cuisines.
+- Nouvelles icônes : 🍫 desserts au chocolat, 🍪 cookies, 🍢 brochettes et keftas, 🥙 pitas et kebabs, 🫘 houmous, 🧀 camembert rôti, 🍙 arancini, 🌶️ chili, 🍳 petit-déjeuner anglais.
+
 ## 1.18.3
 - **L'appli retient ta version** : si tu passes un plat en version Cookeo (ou Thermomix, air fryer…), c'est cette version que tu retrouves la prochaine fois, partout (Recettes, accueil, assistant, Semaine). Le choix reste sur ton téléphone et suit tes sauvegardes.
 - « Vider le frigo » ne propose plus deux versions du même plat, et le passeport des cuisines compte chaque plat une seule fois.

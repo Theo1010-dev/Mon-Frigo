@@ -4,7 +4,7 @@ import { h, chip, clear, haptic, openSheet, plate } from './ui.js';
 import { icon } from './icons.js';
 import { S, set, ctx, setPref } from './state.js';
 import * as A from './actions.js';
-import { score, allowed, search, inMoment, seasonal, missingEquip, lockText, cuisineFamily, swapLabel, scaleIngredients, oneEach } from './recipes.js';
+import { score, allowed, search, inMoment, seasonal, missingEquip, lockText, cuisineFamily, swapLabel, scaleIngredients, oneEach, durTxt, totalTime } from './recipes.js';
 import { clearFridge, myDishes, slotName, autoPlan } from './plan.js';
 import { expiringSoon, status, statusText, zoneLabel } from './stock.js';
 import { fmtQty, toGrams, canonUnit } from './units.js';
@@ -56,7 +56,7 @@ function art(id, name, partitive = false) {
   return (g === 'f' ? (partitive ? 'de la ' : 'la ') : (partitive ? 'du ' : 'le ')) + n;
 }
 const zoneTxt = z => z === 'autre' ? 'hors du frigo' : zoneLabel(z).toLowerCase();
-const covWhy = (r, sc) => { const m = r.custom ? [] : missingEquip(r, S.data.prefs), sw = swapLabel(r, S.data.prefs); return `${r.m} min${sw ? ' · ' + sw : ''} · ${m.length ? lockText(r, S.data.prefs).replace(/^I/, 'i') : sc.cov.total && sc.cov.all ? 'tu as tout' : sc.cov.missing.length ? `il manque ${sc.cov.missing.length}` : 'à vérifier'}${sc.cov.expiringUsed.length && !m.length ? ' · anti-gaspi' : ''}`; };
+const covWhy = (r, sc) => { const m = r.custom ? [] : missingEquip(r, S.data.prefs), sw = swapLabel(r, S.data.prefs); return `${durTxt(r)}${sw ? ' · ' + sw : ''} · ${m.length ? lockText(r, S.data.prefs).replace(/^I/, 'i') : sc.cov.total && sc.cov.all ? 'tu as tout' : sc.cov.missing.length ? `il manque ${sc.cov.missing.length}` : 'à vérifier'}${sc.cov.expiringUsed.length && !m.length ? ' · anti-gaspi' : ''}`; };
 
 // ---------- idées de recettes ----------
 function ideas(text, offset = 0) {
@@ -68,7 +68,7 @@ function ideas(text, offset = 0) {
   // un appareil demandé (« au air fryer ») : ses recettes, même si tu ne l'as pas encore coché (elles le disent)
   let L = S.cat.list.filter(r => (r.custom || allowed(r, p, kb, !!w.equip)) && (!moment || (w.equip && !w.moment) || inMoment(r, moment)));
   if (w.equip) L = L.filter(r => (r.e || []).includes(w.equip));
-  if (w.maxTime) L = L.filter(r => r.m <= w.maxTime);
+  if (w.maxTime) L = L.filter(r => totalTime(r) <= w.maxTime);
   if (w.veg) L = L.filter(r => r.veg);
   if (w.nocook) L = L.filter(r => !(r.e || []).some(e => e === 'four' || e === 'plaques' || e === 'micro-ondes'));
   // « j'ai pas de four » : seulement ce qui se fait sans (ou avec un appareil qui le remplace)
@@ -113,7 +113,7 @@ function namedDish(text) {
 function byName(q) {
   const res = oneEach(search(S.cat, q).filter(r => r.custom || allowed(r, S.data.prefs, kb, true)), undefined, S.data.prefs).slice(0, 4);
   const lock = r => { const m = r.custom ? [] : missingEquip(r, S.data.prefs); return m.length ? ' · ' + lockText(r, S.data.prefs).replace(/^I/, 'i') : ''; };
-  return res.length ? [P('Voici ce que j’ai trouvé :'), h('div', { class: 'bot-recs' }, res.map(r => recCard(r, `${r.m} min · ${r.c.toLowerCase()}${lock(r)}`))), actions(act('Voir dans les recettes', later(() => { resetRUI(q); nav.go('recipes'); }), 'utensils'))] : null;
+  return res.length ? [P('Voici ce que j’ai trouvé :'), h('div', { class: 'bot-recs' }, res.map(r => recCard(r, `${durTxt(r)} · ${r.c.toLowerCase()}${lock(r)}`))), actions(act('Voir dans les recettes', later(() => { resetRUI(q); nav.go('recipes'); }), 'utensils'))] : null;
 }
 
 // remplacements de cuisine courants (en plus des familles de la base : fromages, volailles…)
@@ -200,7 +200,7 @@ const R = {
     if (soon.length) out.push(P(`${plural(soon.length, 'Ce produit est', 'Ces produits sont')} à consommer vite :`), list(soon.slice(0, 8).map(x => [B(x.name), ' — ', statusText(x, t).toLowerCase()])));
     if (exp.length) out.push(P(`${plural(exp.length, 'Un produit est', exp.length + ' produits sont')} déjà ${plural(exp.length, 'périmé', 'périmés')} : ${exp.slice(0, 5).map(x => x.name.toLowerCase()).join(', ')}.`));
     const res = clearFridge(S.cat, ctx(), 3);
-    if (res.chosen.length) out.push(P('Pour les utiliser :'), h('div', { class: 'bot-recs' }, res.chosen.map(({ r, uses }) => recCard(r, uses.length ? 'utilise ' + uses.join(', ').toLowerCase() : `${r.m} min`))));
+    if (res.chosen.length) out.push(P('Pour les utiliser :'), h('div', { class: 'bot-recs' }, res.chosen.map(({ r, uses }) => recCard(r, uses.length ? 'utilise ' + uses.join(', ').toLowerCase() : durTxt(r)))));
     out.push(actions(act('Voir mon stock', later(() => nav.go('stock')), 'fridge')));
     return out;
   },
@@ -498,7 +498,7 @@ function followRecipe(q) {
     pick(); const n = N || serv;
     return [P(`${nm}, pour ${n} personne${n > 1 ? 's' : ''} :`), list(scaleIngredients(r, n).map(([id, qq, u]) => `${kb.name(id, id)} : ${fmtQty(qq, u)}`)), actions(act('Voir la recette', later(() => openRecipe(r.id)), 'utensils'))];
   }
-  if (/ (combien de temps|c est long|ca prend|duree|temps) /.test(t) && (idx != null || pron || words <= 5)) { pick(); return [P(B(nm), ` : ${r.m} min en tout${r.d ? `, niveau ${r.d.toLowerCase()}` : ''}.`)]; }
+  if (/ (combien de temps|c est long|ca prend|duree|temps) /.test(t) && (idx != null || pron || words <= 5)) { pick(); return [P(B(nm), r.rp ? ` : ${r.m} min de préparation, puis ${durTxt(r, true).replace(/^\d+ min \+ /, '')}${r.d ? `, niveau ${r.d.toLowerCase()}` : ''}.` : ` : ${r.m} min en tout${r.d ? `, niveau ${r.d.toLowerCase()}` : ''}.`)]; }
   if (/ (cher|prix|coute|cout|combien ca|budget) /.test(t) && (idx != null || pron || words <= 5)) { pick(); return [P(B(nm), r.costKnown && r.costPer > 0 ? ` : environ ${money(r.costPer)} par personne.` : ' : je n’ai pas tous les prix pour l’estimer.')]; }
   if (/ (equilibre|sain|healthy|calorie|calories|leger|legere|gras) /.test(t) && (idx != null || pron || words <= 5)) { pick(); return [P(B(nm), ` : plutôt ${r.bal.label.toLowerCase()} (indice indicatif, pas un avis nutritionnel).`)]; }
   // « la deuxième », « je prends celle-là », « ouvre la 3 » : on l'ouvre
@@ -512,7 +512,7 @@ function followRecipe(q) {
 // « un menu complet pour ce soir » : une entrée, un plat, un dessert
 function menu(text) {
   const c = ctx(), p = S.data.prefs, w = findWish(text), serv = p.people || 2;
-  const used = new Set(), ok = (r, m) => allowed(r, p, kb) && inMoment(r, m) && !used.has(r.id) && (m !== 'plat' || !(r.mt || []).includes('Entrée')) && (!w.veg || r.veg) && (!w.maxTime || r.m <= w.maxTime + 15);
+  const used = new Set(), ok = (r, m) => allowed(r, p, kb) && inMoment(r, m) && !used.has(r.id) && (m !== 'plat' || !(r.mt || []).includes('Entrée')) && (!w.veg || r.veg) && (!w.maxTime || totalTime(r) <= w.maxTime + 15);
   const best = m => { const x = S.cat.list.filter(r => ok(r, m)).map(r => ({ r, sc: score(r, serv, c) })).sort((a, b) => b.sc.score - a.sc.score)[0]; if (x) used.add(x.r.id); return x; };
   const parts = [['🥗 Entrée', best('entree')], ['🍲 Plat', best('plat')], ['🍰 Dessert', best('dessert')]].filter(x => x[1]);
   if (!parts.length) return [P('Je n’ai pas trouvé de menu avec tes réglages.')];
