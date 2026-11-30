@@ -208,7 +208,7 @@ with sync_playwright() as p:
         sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400); sheet().get_by_role('button', name='Arrêter').click(); pg.wait_for_timeout(400)
         close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
 
-    @step('Variantes de garniture (curry : une carte, garniture au choix) et temps d’attente affiché (tiramisu)')
+    @step('Variantes de garniture (curry, velouté : une carte ; garniture et appareil séparés) et temps d’attente affiché (tiramisu)')
     def _():
         tab('recipes'); pg.fill('input[aria-label="Rechercher une recette"]', 'curry de boeuf lait de coco'); pg.wait_for_timeout(600)
         cards = pg.locator('.rec', has_text='variantes'); assert cards.count() == 1, [e.inner_text() for e in pg.locator('.rec').all()]
@@ -216,6 +216,21 @@ with sync_playwright() as p:
         assert sheet().locator('.r-versions .lab').inner_text() == 'Variante' and chips.count() >= 5, chips.count()
         sheet().locator('.r-versions .chip', has_text='Brocolis').click(); pg.wait_for_timeout(500)
         assert sheet().locator('h1').inner_text() == 'Curry de bœuf et brocolis au lait de coco', sheet().locator('h1').inner_text()
+        # velouté de potimarron : garniture (Variante) et appareil (Version) sur deux lignes séparées
+        close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', 'velouté de potimarron'); pg.wait_for_timeout(600)
+        cards = pg.locator('.rec', has_text='potimarron').filter(has_text='variantes'); assert cards.count() == 1 and '4 variantes' in cards.first.inner_text(), [e.inner_text() for e in pg.locator('.rec').all()]
+        cards.first.click(); pg.wait_for_timeout(600); rows = sheet().locator('.r-versions')
+        assert [e.inner_text() for e in rows.locator('.lab').all()] == ['Variante', 'Version'], rows.all_inner_texts()
+        assert [e.inner_text() for e in rows.nth(0).locator('.chip').all()] == ['Nature', 'Courgette', 'Crème', 'Lait de coco'], rows.nth(0).inner_text()
+        assert [e.inner_text() for e in rows.nth(1).locator('button').all()] == ['Plaques', 'Cookeo', 'Thermomix'], rows.nth(1).inner_text()
+        rows.nth(1).get_by_role('tab', name='Thermomix').click(); pg.wait_for_timeout(500)
+        assert sheet().locator('h1').inner_text() == 'Velouté de potimarron au Thermomix', sheet().locator('h1').inner_text()
+        sheet().locator('.r-versions').nth(1).get_by_role('tab', name='Cookeo').click(); pg.wait_for_timeout(500)
+        assert sheet().locator('h1').inner_text() == 'Soupe de potimarron au Cookeo', sheet().locator('h1').inner_text()
+        sheet().locator('.r-versions .chip', has_text='Lait de coco').click(); pg.wait_for_timeout(500)
+        assert sheet().locator('h1').inner_text() == 'Velouté de potimarron et lait de coco' and sheet().locator('.r-versions').count() == 1, 'une seule version : pas de ligne Version'
+        sheet().locator('.r-versions .chip', has_text='Nature').click(); pg.wait_for_timeout(500)
+        assert sheet().locator('h1').inner_text() == 'Velouté de potimarron' and sheet().locator('.r-versions').count() == 2 and pg.locator('.sheet.open').count() == 1
         close_sheets(); pg.fill('input[aria-label="Rechercher une recette"]', 'tiramisu'); pg.wait_for_timeout(600)
         assert '25 min + 4 h' in pg.locator('.rec', has_text='Tiramisu').first.inner_text()
         pg.locator('.rec', has_text='Tiramisu').first.click(); pg.wait_for_timeout(600)

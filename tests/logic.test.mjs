@@ -298,7 +298,7 @@ t('un plat en plusieurs versions d’appareil : une seule carte, la bonne versio
   const thermo = cat.list.find(r => r.t === 'Riz au lait au Thermomix');
   eq(oneEach(L, undefined, { equip: ['plaques', 'four', 'cookeo'], vers: { [base.id]: thermo.id } }).map(r => r.t).sort(), ['Pâtes bolognaise au Cookeo', 'Riz au lait au Thermomix'], 'la version choisie est retenue');
   // toutes les versions d'un groupe ont un appareil différent, et les groupes ne mélangent pas des plats différents
-  for (const [, g] of cat.groups) eq(new Set(g.map(versionLabel)).size, g.length, g[0].t);
+  for (const [, g] of cat.groups) for (const v of new Set(g.map(r => r.vl))) { const sub = g.filter(r => r.vl === v); eq(new Set(sub.map(versionLabel)).size, sub.length, `${g[0].t} / ${v}`); }
   // la semaine automatique ne met jamais deux versions du même plat
   const days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)), res = autoPlan({}, days, { kb, stock: [], prefs: { people: 2, equip: ['plaques', 'four', 'cookeo', 'thermomix'], likes: [], dislikes: [] }, today: TODAY, history: [], ratings: {} }, cat, { random: true });
   const keys = Object.values(res.plan).flatMap(d => Object.values(d)).filter(e => e.rid).map(e => { const r = cat.get(e.rid); return r.vg || r.id; });
@@ -307,11 +307,16 @@ t('un plat en plusieurs versions d’appareil : une seule carte, la bonne versio
 t('catalogue : variantes de garniture, versions fusionnées, doublons cachés, temps d’attente', () => {
   // un curry en série : une seule carte, la garniture au choix
   const cb = cat.list.find(r => r.t === 'Curry de bœuf et courgettes au lait de coco'), g = cat.versions(cb);
-  eq(g.length >= 5 && g.every(r => r.vl && r.vg === cb.vg), true); eq(versionWord(g).endsWith('variantes'), true); eq(versionLabel(cb), 'Courgettes');
+  eq(g.length >= 5 && g.every(r => r.vl && r.vg === cb.vg), true); eq(versionWord(g).endsWith('variantes'), true); eq(cb.vl, 'Courgettes');
   eq(versionWord(cat.versions(cat.list.find(r => r.t === 'Riz au lait'))), '3 versions');
-  // les versions d'appareil d'un velouté rejoignent ses variantes : une seule carte
-  const vp = cat.versions(cat.list.find(r => r.t === 'Velouté de potimarron'));
-  eq(['Nature', 'Cookeo', 'Thermomix', 'Lait de coco'].every(l => vp.some(r => versionLabel(r) === l)), true);
+  // velouté de potimarron : une seule carte ; la garniture (Variante) et l'appareil (Version) ne se mélangent pas
+  const pot = cat.list.find(r => r.t === 'Velouté de potimarron'), ch = cat.choices(pot);
+  eq([ch.vars.includes('Nature') && ch.vars.includes('Lait de coco'), ch.vars.some(v => /cookeo|thermomix/i.test(v)), ch.vers.map(versionLabel).sort()], [true, false, ['🍲 Cookeo', '🔥 Plaques', '🥣 Thermomix']]);
+  eq(versionWord(cat.versions(pot)), `${ch.vars.length} variantes`);
+  const potCk = ch.vers.find(r => r.e.includes('cookeo')), coco = cat.pickVariant(potCk, 'Lait de coco', { equip: ['plaques'] });
+  eq([coco.vl, cat.choices(coco).vars.length, cat.pickVariant(coco, 'Nature', null).id], ['Lait de coco', ch.vars.length, pot.id], 'changer de garniture garde le choix de la ligne');
+  eq(cat.pickVariant(potCk, 'Nature', null).id, potCk.id);
+  eq(cat.choices(cat.list.find(r => r.t === 'Riz au lait')).vars, null);
   // à égalité, la variante la mieux classée reste (celle qui utilise ton stock), pas la « base »
   const two = g.slice(0, 2).reverse(); eq(oneEach(two, undefined, { equip: ['plaques'] })[0].id, two[0].id);
   // doublon : caché des listes, mais toujours lisible (favoris, semaine, historique)

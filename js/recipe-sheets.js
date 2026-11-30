@@ -76,16 +76,19 @@ export function openRecipe(rid, opts = {}) {
     btn(`J’ai ${withArticle(lockKeys)}`, { class: 'btn soft sm', onclick: () => { addEquip(lockKeys); lockEl.remove(); } })) : null;
   // appareil remplacé par un que tu as (frites au four, burger à la poêle…) : comment faire, en une ligne
   const swapEls = r.custom ? [] : equipPlan(r, S.data.prefs).swaps.filter(x => x.tip).map(x => h('p', { class: 'swap-note' }, icon('swap', 16), h('span', null, x.tip)));
-  // le même plat en plusieurs versions (casserole, Cookeo, Thermomix…) : on passe de l'une à l'autre sans quitter la fiche
-  const vers = r.custom ? null : S.cat.versions(r);
+  // le même plat : la garniture (« Variante » : Nature, Courgette…) et, en dessous, l'appareil (« Version » : plaques, Cookeo, Thermomix)
+  // — deux lignes séparées, on passe de l'une à l'autre sans quitter la fiche
+  const ch = r.custom ? { vars: null, vers: null } : S.cat.choices(r);
   let versEl = null;
-  if (vers) {
-    const go = id => { if (id !== r.id) { haptic(8); setPref({ vers: { ...(S.data.prefs.vers || {}), [r.vg]: id } }); openRecipe(id, { serv, into: s }); } };
-    const isVar = vers.some(v => v.vl);   // variantes de garniture (pois chiches : courgettes, brocolis…) ou versions d'appareil (plaques, Cookeo…)
-    versEl = h('div', { class: 'r-versions' }, h('span', { class: 'lab' }, isVar ? 'Variante' : 'Version'), !isVar && vers.length <= 3
-      ? seg(vers.map(v => { const l = versionLabel(v), i = l.indexOf(' '); return [v.id, [vers.length > 2 ? null : h('span', { class: 've' }, l.slice(0, i + 1)), l.slice(i + 1)]]; }), r.id, go)   // 3 versions : le nom seul, pour que tout tienne
-      : h('div', { class: 'chips scroll' }, vers.map(v => chip(versionLabel(v), v.id === r.id, () => go(v.id)))));   // une seule ligne qui défile, la variante choisie bien en vue
-    const on = versEl.querySelector('.chips.scroll .chip.on'); if (on) requestAnimationFrame(() => { const row = on.parentElement; row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; });
+  if (ch.vars || ch.vers) {
+    const go = x => { if (x && x.id !== r.id) { haptic(8); setPref({ vers: { ...(S.data.prefs.vers || {}), [r.vg]: x.id } }); openRecipe(x.id, { serv, into: s }); } };
+    const row = (lab, el) => h('div', { class: 'r-versions' }, h('span', { class: 'lab' }, lab), el);
+    const vars = ch.vars && row('Variante', h('div', { class: 'chips scroll' }, ch.vars.map(v => chip(v, v === r.vl, () => go(S.cat.pickVariant(r, v, S.data.prefs))))));   // une ligne qui défile, la variante choisie bien en vue
+    const vs = ch.vers, vers = vs && row('Version', vs.length <= 3
+      ? seg(vs.map(v => { const l = versionLabel(v), i = l.indexOf(' '); return [v.id, [vs.length > 2 ? null : h('span', { class: 've' }, l.slice(0, i + 1)), l.slice(i + 1)]]; }), r.id, id => go(vs.find(v => v.id === id)))   // 3 versions : le nom seul, pour que tout tienne
+      : h('div', { class: 'chips scroll' }, vs.map(v => chip(versionLabel(v), v.id === r.id, () => go(v)))));
+    versEl = h('div', { class: 'r-choices' }, vars, vers);
+    for (const on of versEl.querySelectorAll('.chips.scroll .chip.on')) requestAnimationFrame(() => { const p = on.parentElement; p.scrollLeft = on.offsetLeft - (p.clientWidth - on.offsetWidth) / 2; });
   }
   const body = h('div', { class: 'recipe' }, top, h('div', { class: 'r-body' }, versEl, lockEl, ...swapEls, servRow, actions, h('h2', null, 'Ingrédients'), ingBox, h('h2', null, 'Préparation'), steps,
     btn('Déjà cuisiné ? Retirer les ingrédients du stock', { class: 'btn link wrap', onclick: () => { s.close(); setTimeout(() => openFinishCook(rid, serv, { title: 'Repas cuisiné' }), 260); } })));

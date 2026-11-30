@@ -105,12 +105,10 @@ def base_of(r):
 
 def cap(s): return s[:1].upper() + s[1:]
 
-APP = [("cookeo", "Cookeo"), ("thermomix", "Thermomix"), ("air_fryer", "Air fryer"), ("micro-ondes", "Micro-ondes"), ("barbecue", "Barbecue"), ("gaufrier", "Gaufrier"), ("raclette", "Raclette"), ("four", "Four"), ("plaques", "Plaques"), ("mixeur", "Mixeur")]
-def app_label(r): return next((n for k, n in APP if k in r["e"]), "Classique")
-
 def link_declinations(out):
-    """Variantes de garniture. Si la base d'un plat a déjà des versions d'appareil (« Velouté de potimarron » : plaques, Cookeo,
-    Thermomix), elles rejoignent les variantes : une seule carte (Nature, Cookeo, Thermomix, Courgette, Lait de coco…)."""
+    """Variantes de garniture. Si une variante a aussi des versions d'appareil (« Velouté de potimarron » nature : plaques, Cookeo,
+    Thermomix), elles restent rangées SOUS cette variante (même `vl`) : dans la fiche, la ligne « Variante » choisit la garniture
+    (Nature, Courgette, Lait de coco…) et la ligne « Version » l'appareil (Plaques, Cookeo, Thermomix). Les deux ne se mélangent pas."""
     app = collections.defaultdict(list)
     for r in out:
         if r.get("vg"): app[r["vg"]].append(r)
@@ -126,7 +124,7 @@ def link_declinations(out):
         members = []
         for r, lab in L:
             members.append((r, cap(lab)))
-            if r.get("vg") == r["id"]: members += [(o, app_label(o)) for o in app[r["id"]] if o is not r]
+            if r.get("vg") == r["id"]: members += [(o, cap(lab)) for o in app[r["id"]] if o is not r]   # ses versions d'appareil : même variante
         if len(members) < 2: continue
         for r, lab in members: r["vg"] = L[0][0]["id"]; r["vl"] = lab
         n += 1

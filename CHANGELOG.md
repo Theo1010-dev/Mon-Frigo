@@ -1,9 +1,13 @@
 # Historique des versions de Mon Frigo
 
+## 1.19.1 — garniture et appareil séparés
+- **Dans la fiche, la garniture et l'appareil ne sont plus mélangés** : « Variante » choisit la garniture (Nature, Courgette, Crème, Lait de coco…) et, juste en dessous, « Version » choisit l'appareil (Plaques, Cookeo, Thermomix), seulement quand cette garniture existe en plusieurs versions.
+- Changer de garniture garde ton appareil quand c'est possible ; la carte compte les garnitures (« Velouté de potimarron : 4 variantes »).
+
 ## 1.19.0 — gros tri des recettes
 - **Toutes les recettes relues, une par une, par un contrôle automatique** (doublons, appareils, temps, quantités, fautes) : 0 remarque à la fin.
 - **Fini les listes pleines de recettes presque pareilles** : les currys, nouilles sautées, poêlées et veloutés faits en série n'ont plus qu'une carte par plat (« Curry de bœuf au lait de coco : 9 variantes »). Dans la fiche, « Variante » permet de choisir la garniture (courgettes, brocolis, épinards…) sur une ligne qui défile.
-- Les versions d'appareil d'un velouté rejoignent ses variantes : « Velouté de potimarron » = Nature, Cookeo, Thermomix, Courgette, Crème, Lait de coco, sur une seule carte.
+- Les versions d'appareil d'un velouté rejoignent ses variantes : « Velouté de potimarron » n'a plus qu'une carte.
 - **48 nouvelles recettes** (1 336 en tout, dont 851 écrites à la main) :
   - des versions Cookeo, Thermomix, air fryer, four et barbecue des plats les plus faits : pot-au-feu, navarin, ratatouille, bœuf carottes, porc au caramel, butter chicken, purée, soupe de légumes, bourguignon, chili, blanquette, houmous, mousse au chocolat, gâteau au yaourt, frites, poulet rôti, saumon, camembert rôti, ailes de poulet, arancini, cookies, mini pizzas, keftas, yakitori… ;
   - des classiques qui manquaient : carottes Vichy, petits pois-carottes, épinards à la crème, courgettes sautées, flammekueche, spaghetti aglio e olio, dos de cabillaud au beurre citronné, poulet au gingembre, pitas façon gyros, petit-déjeuner anglais.

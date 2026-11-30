@@ -26,6 +26,11 @@ with sync_playwright() as p:
             for t in ['home','stock','recipes','plan','shop']: pg.click(f'#tabbar [data-tab={t}]'); pg.wait_for_timeout(250); c(t)
             pg.click('#tabbar [data-tab=stock]'); pg.get_by_role('tab', name='🏠 Ma cuisine').click(); pg.wait_for_timeout(500); c('cuisine'); pg.get_by_role('tab', name='📋 Liste').click(); pg.wait_for_timeout(250)
             pg.click('#tabbar [data-tab=recipes]'); pg.locator('.chip', has_text='Filtres').click(); pg.wait_for_timeout(350); c('filtres'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            # fiche d'un plat à variantes (garniture) + versions (appareil), et d'un plat à versions seules
+            pg.fill('input[aria-label="Rechercher une recette"]', 'velouté de potimarron'); pg.wait_for_timeout(500); pg.locator('.rec', has_text='potimarron').filter(has_text='variantes').first.click(); pg.wait_for_timeout(450)
+            S().locator('.r-versions .chip', has_text='Nature').click(); pg.wait_for_timeout(400); assert S().locator('.r-versions').count() == 2; c('fiche variantes + versions'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            pg.fill('input[aria-label="Rechercher une recette"]', 'riz au lait'); pg.wait_for_timeout(500); pg.locator('.rec', has_text='versions').first.click(); pg.wait_for_timeout(450); c('fiche versions'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
             pg.click('#tabbar [data-tab=plan]'); pg.locator('.slot-add').first.click(); pg.wait_for_timeout(400); c('ajout repas'); S().locator('input').first.fill('Pâtes'); pg.wait_for_timeout(200); c('ajout repas tapé')
             S().locator('.qp-row').first.click(); pg.wait_for_timeout(400); pg.get_by_role('button', name='Options du repas').first.click(); pg.wait_for_timeout(300); S().get_by_role('button', name='Déplacer').click(); pg.wait_for_timeout(400); c('déplacer'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             pg.click('#tabbar [data-tab=home]'); pg.get_by_role('button', name='Demander à mon assistant').click(); pg.wait_for_timeout(400); c('assistant')

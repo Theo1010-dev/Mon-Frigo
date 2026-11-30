@@ -59,11 +59,14 @@ export function lockText(r, prefs) {
   return 'Il faut ' + miss.map(k => [equipWithArticle(k), ...altsOf(r, k).map(set => set.filter(a => !eq.has(a)).map(equipWithArticle).join(' et ')).filter(Boolean)].join(' ou ')).join(', et ');
 }
 
-// version d'un plat : l'appareil qui la distingue (« 🍲 Cookeo », « 🔥 Plaques »)
+// deux choses différentes pour un même plat :
+// - la VERSION = l'appareil qui la distingue (« 🍲 Cookeo », « 🔥 Plaques ») ;
+// - la VARIANTE = la garniture (`vl` : « Nature », « Courgette », « Lait de coco »). Une variante peut avoir plusieurs versions.
 const VERSION_KEYS = ['cookeo', 'thermomix', 'air_fryer', 'micro-ondes', 'barbecue', 'gaufrier', 'raclette', 'four', 'plaques', 'mixeur'];
-export function versionLabel(r) { if (r.vl) return r.vl; const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🥄 Classique'; }
-// « 3 versions » (d'appareil) ou « 5 variantes » (de garniture)
-export const versionWord = (g, n = g.length) => `${n} ${g.some(x => x.vl) ? 'variante' : 'version'}${n > 1 ? 's' : ''}`;
+export function versionLabel(r) { const k = VERSION_KEYS.find(x => (r.e || []).includes(x)); return k ? `${EQUIP_EMOJI[k]} ${equipName(k)}` : '🥄 Classique'; }
+const variantNames = g => [...new Set(g.map(x => x.vl).filter(Boolean))];
+// « 4 variantes » (de garniture, leurs versions d'appareil en plus ne comptent pas) ou « 3 versions » (d'appareil)
+export const versionWord = g => { const v = variantNames(g), n = v.length || g.length; return `${n} ${v.length ? 'variante' : 'version'}${n > 1 ? 's' : ''}`; };
 // durée : préparation + attente (« 20 min + 3 h au frais »), et le total pour les filtres « rapide »
 const hm = m => m >= 1440 ? `${Math.round(m / 1440)} jour${m >= 2880 ? 's' : ''}` : m >= 480 ? '1 nuit' : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
 const REST = { frais: 'au frais', congel: 'au congélateur', marinade: 'de marinade', 'levée': 'de levée', repos: 'de repos' };
@@ -96,8 +99,19 @@ export class Catalogue {
     this.groups = new Map();
     for (const r of this.list) if (r.vg) { const g = this.groups.get(r.vg) || []; if (r.id === r.vg) g.unshift(r); else g.push(r); this.groups.set(r.vg, g); }
   }
-  // les autres versions du même plat (elle comprise), ou null
+  // tout le plat (variantes et versions, elle comprise), ou null
   versions(r) { const g = r && r.vg ? this.groups.get(r.vg) : null; return g && g.length > 1 ? g : null; }
+  // ce que la fiche propose : les variantes de garniture du plat, et les versions d'appareil de CETTE variante (null s'il n'y a pas le choix)
+  choices(r) {
+    const g = this.versions(r); if (!g) return { vars: null, vers: null };
+    const vars = variantNames(g), vers = g.filter(x => (x.vl || '') === (r.vl || ''));
+    return { vars: vars.length > 1 ? vars : null, vers: vers.length > 1 ? vers : null };
+  }
+  // passer à une autre garniture en gardant l'appareil (Nature au Cookeo → Courgette au Cookeo s'il existe), sinon la version qui te va le mieux
+  pickVariant(r, vl, prefs) {
+    const c = (this.versions(r) || []).filter(x => x.vl === vl);
+    return c.find(x => versionLabel(x) === versionLabel(r)) || oneEach(c, undefined, prefs)[0] || null;
+  }
   prepare(r) {
     const kb = this.kb; const ings = new Map();
     for (const [id, q, u] of r.i) { const k = ings.get(id); if (k && canonUnit(k[2]) === canonUnit(u)) k[1] += q; else ings.set(id + (k ? '#' + ings.size : ''), [id, q, u]); }
