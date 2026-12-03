@@ -83,6 +83,8 @@ QUESTIONS = [
     ("fais ma liste de courses", ['courses', 'liste']),
     ("ajoute du pain aux courses", ['pain']),
     ("combien vont coûter mes courses", ['€']),
+    ("je pars faire les courses", ['parti', 'rayon']),
+    ("lance le mode courses", ['parti', 'rayon']),
     # l'appli
     ("comment ajouter un produit", ['+', 'ajout', 'Stock']),
     ("comment scanner un ticket", ['ticket']),

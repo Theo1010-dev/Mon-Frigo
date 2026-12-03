@@ -7,14 +7,14 @@ import * as A from './actions.js';
 import { score, allowed, search, inMoment, seasonal, missingEquip, lockText, cuisineFamily, swapLabel, scaleIngredients, oneEach, durTxt, totalTime } from './recipes.js';
 import { clearFridge, myDishes, slotName, autoPlan } from './plan.js';
 import { expiringSoon, status, statusText, zoneLabel } from './stock.js';
-import { fmtQty, toGrams, canonUnit } from './units.js';
+import { fmtQty, canonUnit } from './units.js';
 import { todayISO, addDays, fmtDateLong, norm, plural, money, fmtNum } from './util.js';
 import { nav, resetRUI, RUI } from './nav.js';
 import { learnedSummary, forgetAll, freePattern } from './habits.js';
 import { stats as rpgStats, XP } from './rpg.js';
 import { seasonalItems } from './season.js';
 import { intent, findIngs, findWhen, findWish, leftover, shopItems, flat, dishWords, isFollowUp, findPeople, findDiet, prefWords, chatNorm, fixTypos, makeVocab, splitRequests, BRAIN_WORDS } from './brain.js';
-import { know, knowNear, KNOW_WORDS } from './know.js';
+import { know, knowNear, KNOW_WORDS, SWAPS, SWEET_ONLY } from './know.js';
 import { openEquipment, withArticle } from './equipment.js';
 import { openPantry } from './pantry.js';
 import { mascotEl } from './mascot.js';
@@ -23,6 +23,7 @@ import { openQuickMeal } from './plan-sheets.js';
 import { openRecipe } from './recipe-sheets.js';
 import { explainStep } from './explain.js';
 import { openQuickAdd } from './stock-sheets.js';
+import { shopPrice, openShopMode } from './shop-sheets.js';
 
 const kb = S.kb;
 const LOG = []; // conversation de la session (rien n'est enregistré)
@@ -116,56 +117,6 @@ function byName(q) {
   return res.length ? [P('Voici ce que j’ai trouvé :'), h('div', { class: 'bot-recs' }, res.map(r => recCard(r, `${durTxt(r)} · ${r.c.toLowerCase()}${lock(r)}`))), actions(act('Voir dans les recettes', later(() => { resetRUI(q); nav.go('recipes'); }), 'utensils'))] : null;
 }
 
-// remplacements de cuisine courants (en plus des familles de la base : fromages, volailles…)
-// remplaçants valables seulement en pâtisserie
-const SWEET_ONLY = new Set(['oeufs']);
-const SWAPS = {
-  creme: [['lait-coco', 'yaourt', 'fromage-frais', 'mascarpone', 'lait'], 'Pour une sauce, du lait + 1 cuillère de maïzena épaissit très bien ; en dessert, le mascarpone ou le yaourt grec font l’affaire.'],
-  beurre: [['huile-olive'], 'En cuisson salée, l’huile d’olive remplace le beurre. En pâtisserie, compte 80 g d’huile pour 100 g de beurre.'],
-  lait: [['lait-vegetal', 'creme'], 'Une crème allongée d’eau (moitié-moitié) dépanne aussi.'],
-  oeufs: [['banane', 'compote', 'yaourt'], 'En gâteau : ½ banane écrasée ou 60 g de compote par œuf. Pour lier une farce, un peu de chapelure mouillée.'],
-  'vin-blanc': [['bouillon', 'citron'], 'Du bouillon avec un trait de citron ou de vinaigre remplace le vin blanc dans une sauce.'],
-  'vin-rouge': [['bouillon'], 'Du bouillon de bœuf avec une cuillère de vinaigre et un peu de concentré de tomate.'],
-  sucre: [['miel'], 'Le miel sucre plus : compte environ 2/3 de la quantité de sucre.'],
-  farine: [['maizena', 'flocons-avoine'], 'Pour épaissir une sauce, 1 cuillère de maïzena vaut 2 cuillères de farine.'],
-  maizena: [['farine'], 'Deux fois plus de farine que de maïzena, à cuire un peu plus longtemps.'],
-  chapelure: [['biscuits', 'flocons-avoine', 'pain'], 'Du pain sec mixé ou des biscottes écrasées font une très bonne chapelure.'],
-  parmesan: [['fromage-rape', 'emmental'], null],
-  citron: [['citron-vert', 'vinaigre'], 'Pour une vinaigrette ou un poisson, un trait de vinaigre dépanne.'],
-  'pate-brisee': [['pate-feuilletee', 'pate-sablee'], null],
-  levure: [[], 'Sans levure, monte les blancs en neige et incorpore-les à la fin : le gâteau sera plus léger.'],
-  mascarpone: [['fromage-frais', 'ricotta', 'creme'], null],
-  'tomate-concassee': [['tomate'], 'Des tomates fraîches pelées et coupées, avec 10 min de cuisson en plus.'],
-  bouillon: [[], 'Un fond d’eau avec un peu de sauce soja, des herbes et une noix de beurre fait un bouillon express.'],
-  mayonnaise: [['yaourt', 'fromage-frais'], 'Un yaourt avec un peu de moutarde fait une sauce plus légère.'],
-  riz: [['semoule', 'boulgour', 'quinoa', 'pates'], 'Semoule, boulgour ou quinoa cuisent plus vite (10 à 15 min). Pour un risotto, il faut un riz rond : sinon, fais plutôt des pâtes crémeuses.'],
-  'riz-risotto': [['riz', 'pates'], 'Un riz long marche, en moins crémeux : ajoute un peu plus de parmesan et de beurre à la fin.'],
-  pates: [['riz', 'gnocchis', 'semoule'], 'Avec une sauce, du riz ou des gnocchis font très bien l’affaire.'],
-  'pomme-de-terre': [['patate-douce'], 'La patate douce cuit un peu plus vite et rend le plat plus sucré.'],
-  oignon: [['oignon-rouge', 'oignon-nouveau', 'poireau'], 'Un blanc de poireau ou une échalote apportent le même goût.'],
-  ail: [[], 'Sans ail, un peu plus d’oignon et une pincée d’herbes de Provence ; ou de l’ail en poudre (une pincée par gousse).'],
-  poulet: [['dinde', 'porc', 'tofu'], 'La dinde se cuit exactement comme le poulet ; le tofu, bien doré, pour une version végé.'],
-  'boeuf-hache': [['porc', 'lentilles'], 'Pour une bolognaise ou un chili végé, des lentilles cuites remplacent très bien la viande hachée.'],
-  lardons: [['jambon', 'chorizo'], 'Des dés de jambon (moins gras), ou du chorizo pour plus de goût.'],
-  emmental: [['fromage-rape', 'parmesan', 'mozzarella', 'cheddar'], null],
-  'fromage-rape': [['emmental', 'parmesan', 'mozzarella', 'cheddar'], null],
-  yaourt: [['fromage-frais', 'creme'], null],
-  'lait-coco': [['creme', 'lait'], 'De la crème allongée d’un peu de lait, avec une pincée de curry ou de noix de coco râpée si tu en as.'],
-  tomate: [['tomate-concassee', 'tomate-cerise'], null],
-  'huile-olive': [['beurre'], 'N’importe quelle huile neutre fait l’affaire pour cuire.'],
-  miel: [['sucre', 'confiture'], null],
-  vinaigre: [['citron'], 'Le jus de citron remplace le vinaigre dans une vinaigrette.'],
-  'herbes-fraiches': [['persil', 'ciboulette', 'coriandre', 'basilic'], 'Une herbe fraîche en remplace souvent une autre ; sinon des herbes séchées (3 fois moins).'],
-  persil: [['ciboulette', 'coriandre', 'basilic'], 'Sinon des herbes séchées : 3 fois moins.'],
-  coriandre: [['persil', 'basilic', 'menthe'], null],
-  basilic: [['persil', 'pesto'], null],
-  champignons: [['courgette', 'aubergine'], null],
-  courgette: [['aubergine', 'poivron'], null],
-  epinards: [['salade', 'chou'], 'Des feuilles de salade fondues à la poêle 1 min dépannent.'],
-  saumon: [['truite', 'cabillaud', 'thon'], null],
-  cabillaud: [['colin', 'merlu', 'poisson-blanc'], null],
-  chocolat: [['cacao', 'pate-tartiner'], '30 g de cacao + 20 g de beurre remplacent environ 50 g de chocolat.'],
-};
 
 // ---------- réponses ----------
 const R = {
@@ -272,15 +223,17 @@ const R = {
     return out;
   },
   shop(text = '') {
-    const l = S.data.shop.filter(x => !x.done);
+    const l = S.data.shop.filter(x => !x.done), go = act('Lancer les courses', later(() => { nav.go('shop'); setTimeout(openShopMode, 150); }), 'cart');
+    // « je pars faire les courses », « lance le mode courses » : la liste rangée par rayon, prête pour le magasin
+    if (l.length && / (lance|lancer|demarre|demarrer|commence|commencer|je pars|je vais|j y vais|on y va|je suis au|je suis a|on part|mode) /.test(flat(text)) && !/ (ajout|rajout|combien|prix|cout) /.test(flat(text)))
+      return [P('C’est parti 🛒 Ta liste est rangée rayon par rayon : touche chaque article quand il est dans ton panier, et ⓘ pour savoir où le trouver.'), actions(go)];
     if (l.length && / (combien|cout|coute|couter|coutent|prix|budget|cher|euros?) /.test(flat(text))) {
       // sans quantité notée, on compte ce qu'on achète d'habitude (une bouteille de lait, un paquet de pâtes…)
-      const price = x => { if (x.price > 0) return x.price; const id = x.ing || kb.resolve(x.name), k = id && kb.get(id); if (!k || !k.price) return null; const [q, u] = x.qty ? [x.qty, x.unit] : k.buy ? k.buy : [k.q2, k.u]; const g = toGrams(k, q, u); return g == null ? null : g / 1000 * k.price; };
-      const known = l.map(price).filter(v => v != null), est = known.reduce((a, b) => a + b, 0), b = S.data.prefs.budget;
-      if (known.length) return [P('Tes courses devraient coûter environ ', B(`${Math.round(est)} €`), known.length < l.length ? ` (estimé sur ${known.length} articles sur ${l.length})` : '', '.'), b ? P(est > b ? `C’est au-dessus de ton budget de ${b} € par semaine.` : `Ça rentre dans ton budget de ${b} € par semaine 👍`) : null, actions(act('Ouvrir mes courses', later(() => nav.go('shop')), 'cart'))];
+      const known = l.map(shopPrice).filter(Boolean), est = known.reduce((a, e) => a + e.v, 0), b = S.data.prefs.budget;
+      if (known.length) return [P('Tes courses devraient coûter environ ', B(`${Math.round(est)} €`), known.some(e => e.how === 'avg') ? ' (avec des prix moyens pour ce que tu n’as pas noté)' : '', '.'), b ? P(est > b ? `C’est au-dessus de ton budget de ${b} € par semaine.` : `Ça rentre dans ton budget de ${b} € par semaine 👍`) : null, actions(act('Ouvrir mes courses', later(() => nav.go('shop')), 'cart'))];
     }
     if (!l.length) return [P('Ta liste de courses est vide.'), actions(act('Préparer depuis ma semaine', later(() => nav.go('plan')), 'calendar'))];
-    return [P('Il te reste ', B(l.length + ' ' + plural(l.length, 'article', 'articles')), ' à acheter :'), list(l.slice(0, 10).map(x => x.qty ? `${x.name} (${fmtQty(x.qty, x.unit)})` : x.name)), l.length > 10 ? P(`… et ${l.length - 10} autres.`) : null, actions(act('Ouvrir mes courses', later(() => nav.go('shop')), 'cart'))].filter(Boolean);
+    return [P('Il te reste ', B(l.length + ' ' + plural(l.length, 'article', 'articles')), ' à acheter :'), list(l.slice(0, 10).map(x => x.qty ? `${x.name} (${fmtQty(x.qty, x.unit)})` : x.name)), l.length > 10 ? P(`… et ${l.length - 10} autres.`) : null, actions(go, act('Ouvrir mes courses', later(() => nav.go('shop')), 'right'))].filter(Boolean);
   },
   shopAdd(text) {
     const items = shopItems(text);
@@ -481,7 +434,7 @@ function followRecipe(q) {
   if (!other.length && (/ (mets|met|planifie|prevois|programme|note|garde) (la|le|celle|celui|ca) /.test(t) || (/ (mets|met|planifie|prevois|programme) /.test(t) && idx != null))) {
     const { day, slot } = findWhen(q, todayISO(), A.currentMealSlot()); if (!day) return [P(`Pour quand ? Dis-moi par exemple « mets ${nm.toLowerCase()} demain soir ».`)];
     pick(); const k = slot || (S.data.plan[day] && S.data.plan[day].lunch ? 'dinner' : 'lunch'), before = JSON.parse(JSON.stringify(S.data.plan)); A.planSet(day, k, r.id, serv); haptic(10);
-    return [P('C’est prévu 📅 ', B(nm), ` pour ${day === todayISO() ? 'aujourd’hui' : fmtDateLong(day).toLowerCase()} ${k === 'lunch' ? 'midi' : 'soir'}.`), actions(act('Annuler', () => { set('plan', before); reply([P('Annulé.')]); }, 'undo'), act('Ajouter ce qui manque aux courses', () => { const n = A.addMissingToShop(score(r, serv, ctx()).cov.missing); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'Tu as déjà tout 👍')]); }, 'cart'))];
+    return [P('C’est prévu 📅 ', B(nm), ` pour ${day === todayISO() ? 'aujourd’hui' : fmtDateLong(day).toLowerCase()} ${k === 'lunch' ? 'midi' : 'soir'}.`), actions(act('Annuler', () => { set('plan', before); reply([P('Annulé.')]); }, 'undo'), act('Ajouter ce qui manque aux courses', () => { const n = A.addMissingToShop(score(r, serv, ctx()).cov.missing, r.id); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'Tu as déjà tout 👍')]); }, 'cart'))];
   }
   const cov = score(r, serv, ctx()).cov;
   // ce qui manque, et l'ajouter aux courses
@@ -489,8 +442,8 @@ function followRecipe(q) {
     pick();
     if (!cov.missing.length) return [P('Pour ', B(nm), ', tu as déjà tout 👍'), actions(act('Voir la recette', later(() => openRecipe(r.id)), 'utensils'))];
     const add = / (ajoute|ajouter|mets|met|rajoute) /.test(t);
-    if (add) { const n = A.addMissingToShop(cov.missing); return [P(n ? `C’est noté 🛒 ${n} produit${n > 1 ? 's' : ''} pour ${nm.toLowerCase()} sur ta liste.` : 'C’est déjà sur ta liste 👍')]; }
-    return [P('Pour ', B(nm), ', il te manque :'), list(cov.missing.map(x => `${kb.name(x.id, x.id)} (${fmtQty(x.missing.qty, x.missing.unit)})`)), actions(act('Ajouter aux courses', () => { const n = A.addMissingToShop(cov.missing); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'C’est déjà sur ta liste 👍')]); }, 'cart'))];
+    if (add) { const n = A.addMissingToShop(cov.missing, r.id); return [P(n ? `C’est noté 🛒 ${n} produit${n > 1 ? 's' : ''} pour ${nm.toLowerCase()} sur ta liste.` : 'C’est déjà sur ta liste 👍')]; }
+    return [P('Pour ', B(nm), ', il te manque :'), list(cov.missing.map(x => `${kb.name(x.id, x.id)} (${fmtQty(x.missing.qty, x.missing.unit)})`)), actions(act('Ajouter aux courses', () => { const n = A.addMissingToShop(cov.missing, r.id); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'C’est déjà sur ta liste 👍')]); }, 'cart'))];
   }
   // les ingrédients, éventuellement pour N personnes
   const nb = t.match(/ pour (\d{1,2}|deux|trois|quatre|cinq|six|huit|dix) (personnes?|pers|gens)? ?/); const N = nb ? ({ deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, huit: 8, dix: 10 })[nb[1]] || +nb[1] : null;
@@ -538,7 +491,7 @@ function needFor(q) {
   FOCUS.id = r.id; const serv = S.data.prefs.people || 2, cov = score(r, serv, ctx()).cov;
   if (!cov.missing.length) return [P('Pour ', B(r.t), ', tu as tout ce qu’il faut 👍'), h('div', { class: 'bot-recs' }, recCard(r, covWhy(r, score(r, serv, ctx())), true))];
   return [P('Pour ', B(r.t), ` (${serv} pers.), il te manque :`), list(cov.missing.map(x => `${kb.name(x.id, x.id)} (${fmtQty(x.missing.qty, x.missing.unit)})`)), h('div', { class: 'bot-recs' }, recCard(r, covWhy(r, score(r, serv, ctx())), true)),
-    actions(act('Ajouter aux courses', () => { const n = A.addMissingToShop(cov.missing); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'C’est déjà sur ta liste 👍')]); }, 'cart'))];
+    actions(act('Ajouter aux courses', () => { const n = A.addMissingToShop(cov.missing, r.id); reply([P(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses 🛒` : 'C’est déjà sur ta liste 👍')]); }, 'cart'))];
 }
 // une étape qu'on ne comprend pas, « c'est bon quand ? », une photo : la recette en cours de cuisson (ou celle dont on parle)
 function stepTalk(q) {

@@ -94,13 +94,14 @@ export function planServ(date, slot, serv) { mutate('plan', p => ({ ...p, [date]
 export function currentMealSlot() { const h = new Date().getHours(); return h < 15 ? 'lunch' : 'dinner'; }
 
 // ---------- courses ----------
-export function addShop({ name, qty, unit, ing, src = 'manual', price }) {
+export function addShop({ name, qty, unit, ing, src = 'manual', price, rids, done = false }) {
   const id = ing || ensureIng(name); const k = id && S.kb.get(id);
-  const item = { id: uid(), ing: id, name: cleanName(name), qty: qty || null, unit: unit ? canonUnit(unit) : (k ? k.u : 'pièce'), cat: k ? k.cat : 'Divers', done: false, src, price: price > 0 ? round(price, 2) : null };
+  const item = { id: uid(), ing: id, name: cleanName(name), qty: qty || null, unit: unit ? canonUnit(unit) : (k ? k.u : 'pièce'), cat: k ? k.cat : 'Divers', done: !!done, src, price: price > 0 ? round(price, 2) : null, ...(rids && rids.length ? { rids: rids.slice(0, 4) } : {}) };
   let res = 'added';
   mutate('shop', l => {
-    const dup = l.find(x => !x.done && norm(x.name) === norm(item.name));
+    let dup = !done && l.find(x => !x.done && norm(x.name) === norm(item.name));
     if (!dup) return [...l, item];
+    if (rids && rids.length) { const all = [...new Set([...(dup.rids || []), ...rids])].slice(0, 4); l = l.map(x => x === dup ? (dup = { ...x, rids: all }) : x); }
     const price2 = item.price ? round((dup.price || 0) + item.price, 2) : dup.price;
     if (item.qty == null) { res = item.price ? 'merged' : 'exists'; return item.price ? l.map(x => x === dup ? { ...x, price: price2 } : x) : l; }
     if (dup.qty == null) { res = 'merged'; return l.map(x => x === dup ? { ...x, qty: item.qty, unit: item.unit, price: price2 } : x); }
@@ -109,10 +110,11 @@ export function addShop({ name, qty, unit, ing, src = 'manual', price }) {
     return [...l, item];
   }); item.result = res; return item;
 }
-export function addMissingToShop(rows) {
+// rid : la recette pour laquelle on achète (affichée dans les courses : « pour Lasagnes »)
+export function addMissingToShop(rows, rid) {
   let n = 0;
   for (const m of rows) { const k = S.kb.get(m.id); const stored = S.data.shop.some(x => !x.done && x.ing === m.id); const pot = k && ['spice', 'condiment', 'herb'].includes(k.role) && SPOONISH.includes(canonUnit(m.missing.unit));
-    addShop({ ing: m.id, name: k ? k.n : m.id, qty: pot ? 1 : m.missing.qty, unit: pot ? (k.role === 'herb' ? 'bouquet' : 'pot') : m.missing.unit, src: 'recipe' }); if (!stored) n++; }
+    addShop({ ing: m.id, name: k ? k.n : m.id, qty: pot ? 1 : m.missing.qty, unit: pot ? (k.role === 'herb' ? 'bouquet' : 'pot') : m.missing.unit, src: 'recipe', rids: rid ? [rid] : undefined }); if (!stored) n++; }
   return n;
 }
 export function generateShoppingFromPlan(startIso) {

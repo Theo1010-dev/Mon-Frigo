@@ -2,7 +2,8 @@
 // Ils comptent toujours comme disponibles : ils ne bloquent jamais une recette et ne vont jamais dans les courses.
 import { h, btn, openSheet, toast, clear, haptic } from './ui.js';
 import { icon } from './icons.js';
-import { S, setPref } from './state.js';
+import { S, setPref, ensureIng } from './state.js';
+import { norm } from './util.js';
 
 const PANTRY_GROUPS = [
   ['🧂', 'Assaisonnement', ['sel', 'poivre', 'huile-olive', 'vinaigre', 'moutarde']],
@@ -39,13 +40,15 @@ export function pantryEditor(get, set) {
       box.append(h('h3', { class: 'group-title' }, `${e} ${name}`, n ? h('span', { class: 'n' }, String(n)) : null), h('div', { class: 'pan-grid' }, ids.map(tile))); }
     const extra = list.filter(id => !grouped.has(id));
     if (extra.length) box.append(h('h3', { class: 'group-title' }, '✨ Ajoutés par toi'), h('div', { class: 'pan-grid' }, extra.map(tile)));
-    // n'importe quel autre produit connu
-    const inp = h('input', { class: 'input', placeholder: 'Un autre produit (ex. crème, citron…)', 'aria-label': 'Ajouter un autre produit toujours chez moi', autocomplete: 'off' }), sug = h('div', { class: 'chips wrap' });
+    // n'importe quel autre produit : connu de l'appli, ou le tien (« sauce de mamie », « bocal de cornichons maison »…)
+    const inp = h('input', { class: 'input', placeholder: 'Un autre produit (ex. crème, citron, sauce maison…)', 'aria-label': 'Ajouter un autre produit toujours chez moi', autocomplete: 'off', enterkeyhint: 'done' }), sug = h('div', { class: 'chips wrap' });
+    const addId = (id, name) => { if (!id) return; if (on.has(id)) { toast(`${name} : déjà coché`); return; } haptic(8); set([...list, id]); draw(); toast(`${name} : toujours chez toi`); };
     const suggest = () => { clear(sug); const q = inp.value.trim(); if (!q) return; const res = kb.suggest(q, 6).filter(i => i.id !== 'eau' && !on.has(i.id));
-      if (!res.length) { sug.append(h('span', { class: 'hint' }, 'Aucun produit connu à ce nom.')); return; }
-      for (const i of res) sug.append(h('button', { type: 'button', class: 'chip', onclick: () => { set([...list, i.id]); draw(); toast(`${i.n} : toujours chez toi`); } }, `${i.emoji} ${i.n}`)); };
+      for (const i of res) sug.append(h('button', { type: 'button', class: 'chip', onclick: () => addId(i.id, i.n) }, `${i.emoji} ${i.n}`));
+      if (!res.some(i => norm(i.n) === norm(q))) sug.append(h('button', { type: 'button', class: 'chip', onclick: () => { const id = ensureIng(q); addId(id, (kb.get(id) || {}).n || q); } }, '＋ ', `Ajouter « ${q} »`)); };
     inp.addEventListener('input', suggest);
-    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); const first = sug.querySelector('button'); if (first) first.click(); } });
+    // Entrée : le produit connu qui correspond, sinon le tien tel que tu l'as tapé
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); const q = inp.value.trim(); if (!q) return; const id = kb.resolve(q) || ensureIng(q); addId(id, (kb.get(id) || {}).n || q); } });
     box.append(h('h3', { class: 'group-title' }, '➕ Autre chose'), inp, sug);
   };
   draw(); return box;

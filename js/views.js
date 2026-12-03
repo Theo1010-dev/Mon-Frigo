@@ -6,7 +6,7 @@ import * as A from './actions.js';
 import { ZONES, status, statusText, expiringSoon, sortStock } from './stock.js';
 import { score, allowed, search, seasonal, MOMENTS, inMoment, cuisineFamily, missingEquip, equipName, EQUIP_EMOJI, lockText, swapLabel, oneEach, groupKey, durTxt, totalTime, versionWord } from './recipes.js';
 import { SLOTS, clearFridge, dishEmoji } from './plan.js';
-import { fmtQty, toGrams } from './units.js';
+import { fmtQty } from './units.js';
 import { todayISO, fmtDateLong, fmtDateShort, money, daysBetween, norm } from './util.js';
 import { nav, RUI, resetRUI, SUI, PUI } from './nav.js';
 import { pantryEditor, pantryNow, pantrySummary, openPantry, PANTRY_HELP } from './pantry.js';
@@ -16,7 +16,7 @@ import { seasonSection } from './season.js';
 import { meButton, profileCard, cuisineEmoji as kitchenEmoji } from './profile.js';
 import { enableNotifications, checkExpiry } from './notify.js';
 import { AMBS, MODES, SEASONS, seasonOf, swatch, current as themeNow, tx, greeting, tagline, celebrate, homeScene, sceneTap, pageBand, sunTimes, lightWindow, hhmm } from './theme.js';
-import { learnSkip, habitualProducts, forgetAll, learnBought } from './habits.js';
+import { learnSkip, habitualProducts, forgetAll } from './habits.js';
 import { openAssistant, learnedLines } from './assistant.js';
 import { mascotEl } from './mascot.js';
 import { openGuide } from './guide.js';
@@ -24,14 +24,14 @@ import { openImport, openOnboarding, restorePre } from './onboarding.js';
 import { openQuickMeal, openSlotMenu } from './plan-sheets.js';
 import { openReceiptScan } from './receipt-sheets.js';
 import { openCook, openCustomRecipe, openFilters, openHistoryEntry, openRecipe } from './recipe-sheets.js';
-import { openAddShop, openShopItem, openShopToStock } from './shop-sheets.js';
+import { openShopItem, openShopToStock, openShopMode, openShopFinish, endShopping, quickAdd, shopPrice, priceTag, forText, shopEmoji } from './shop-sheets.js';
+import { byRayon, rayonEmoji } from './shopping.js';
 import { openAddStock, openExportStock, openQuickAdd, openStockItem } from './stock-sheets.js';
 
 // iPhone ou iPad (l'installation se fait par Safari → Partager → Sur l'écran d'accueil)
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const kb = S.kb;
-const RAYONS = [['Fruits & légumes', '🥕'], ['Viandes & poissons', '🥩'], ['Crèmerie & œufs', '🧀'], ['Boulangerie', '🥖'], ['Épicerie', '🥫'], ['Condiments & épices', '🧂'], ['Surgelés', '❄️'], ['Divers', '🛍️']];
 // avant 10 h : petits-déjeuners ; ensuite : vrais repas (pas de dessert ni de petit-déjeuner)
 const mealOk = (r, morning) => morning ? r.mt.includes('Petit-déjeuner') : (r.c !== 'Desserts' && r.c !== 'Petit-déjeuner' && r.mt.some(x => x === 'Déjeuner' || x === 'Dîner'));
 const shortStatus = (it, t) => { const s = status(it, t); if (s.key === 'none') return ['Sans date', 'none']; if (s.days < 0) return ['Expiré', 'expired']; if (s.days === 0) return ["Aujourd'hui", 'urgent']; if (s.days === 1) return ['Demain', 'urgent']; return [s.days <= 30 ? `${s.days} jours` : fmtDateShort(it.expiry), s.key]; };
@@ -262,32 +262,42 @@ export function openClearFridge() {
 }
 
 // ================= COURSES =================
-function shopPrice(x) { if (x.price > 0) return x.price; const k = x.ing && kb.get(x.ing); if (!k || !k.price || !x.qty) return null; const g = toGrams(k, x.qty, x.unit); return g == null ? null : g / 1000 * k.price; }
+// la liste, rangée dans l'ordre de ton magasin ; en bas, « Lancer les courses » ouvre le mode magasin
 export function viewShop() {
-  const el = h('div', { class: 'view' }), list = S.data.shop, todo = list.filter(x => !x.done), done = list.filter(x => x.done);
-  const est = todo.reduce((s, x) => s + (shopPrice(x) || 0), 0), budget = S.data.prefs.budget;
+  const el = h('div', { class: 'view shop-view' }), list = S.data.shop, todo = list.filter(x => !x.done), done = list.filter(x => x.done);
+  const prices = todo.map(shopPrice), est = prices.reduce((a, e) => a + (e ? e.v : 0), 0), mine = prices.filter(e => e && e.how !== 'avg').length, budget = S.data.prefs.budget;
   el.append(head('Courses', todo.length ? tx('shop.todo', { n: todo.length, s: todo.length > 1 ? 's' : '' }) : (done.length ? tx('shop.done') : tx('shop.empty')), todo.length ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Partager la liste', title: 'Partager', onclick: shareList }, icon('share', 22)) : null,
     list.length ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Vider toute la liste', title: 'Vider la liste', onclick: () => { const old = S.data.shop.slice(); set('shop', []); toast(`Liste vidée (${old.length} article${old.length > 1 ? 's' : ''})`, { undo: () => set('shop', old) }); } }, icon('trash', 21)) : null));
-  if (todo.length && est > 0) el.append(h('div', { class: 'panel budget' }, h('div', { class: 'budget-top' }, h('span', { class: 'big-num' }, `≈ ${Math.round(est)} €`), budget ? h('span', { class: 'muted sm' }, `budget ${budget} € / semaine`) : null), budget ? h('div', { class: 'bar' }, h('i', { class: est > budget ? 'over' : '', style: { width: Math.min(100, est / budget * 100) + '%' } })) : null, h('span', { class: 'faint sm' }, todo.some(x => x.price > 0) ? 'Tes prix saisis, et une estimation pour les autres' : 'Estimation à partir de prix moyens. Ajoute tes prix en touchant un article.')));
+  el.append(quickAdd());
+  // le total, sans encadré : tes prix quand tu les as, sinon des prix moyens
+  if (todo.length && est > 0) el.append(h('div', { class: 'shop-sum' }, h('div', { class: 'budget-top' }, h('span', { class: 'big-num' }, `≈ ${Math.round(est)} €`), budget ? h('span', { class: 'muted sm' }, `budget ${budget} € / semaine`) : null),
+    budget ? h('div', { class: 'bar' }, h('i', { class: est > budget ? 'over' : '', style: { width: Math.min(100, est / budget * 100) + '%' } })) : null,
+    h('span', { class: 'faint sm' }, mine ? `Tes prix pour ${mine} article${mine > 1 ? 's' : ''}, des prix moyens pour le reste.` : 'Prix moyens en magasin. Touche un article pour mettre le tien.')));
   const usual = habitualProducts(8);
   if (usual.length) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, 'Tes habituels', h('span', { class: 'n' }, 'touche pour ajouter')), h('div', { class: 'chips scroll' }, usual.map(u => h('button', { type: 'button', class: 'chip', onclick: () => { A.addShop({ name: u.name, ing: u.ing || undefined, qty: u.qty, unit: u.unit, price: u.price }); haptic(8); toast(`Ajouté à la liste : ${u.name}`); } }, icon('plus', 14), u.name)))));
   el.append(h('div', { class: 'week-actions' }, btn('Remplir depuis la semaine', { class: 'btn tonal', 'aria-label': 'Remplir depuis ma semaine', onclick: () => { const r = A.generateShoppingFromPlan(); if (!r.meals) { toast('Aucun repas prévu cette semaine'); return; } toast(r.generated ? `${r.generated} produit${r.generated > 1 ? 's' : ''} ajouté${r.generated > 1 ? 's' : ''} ou mis à jour` : 'Ton stock couvre déjà la semaine'); } }, 'calendar'), btn('Scanner le ticket', { class: 'btn tonal', 'aria-label': 'J’ai fait les courses : scanner le ticket', onclick: openReceiptScan }, 'receipt')));
-  el.classList.add('has-fab'); el.append(h('button', { type: 'button', class: 'fab' + (done.length ? ' raised' : ''), 'aria-label': 'Ajouter un article', onclick: () => openAddShop() }, icon('plus', 26)));
-  if (!list.length) { el.append(empty('🛒', 'Rien à acheter', 'Ajoute des produits, ou remplis la liste depuis ta semaine : ce que tu as déjà est déduit automatiquement.')); return el; }
-  const toggle = x => { haptic(8); mutate('shop', l => l.map(y => y.id === x.id ? { ...y, done: !y.done } : y)); };
-  const row = x => h('div', { class: 'shop-item' + (x.done ? ' done' : '') }, h('button', { type: 'button', class: 'cb' + (x.done ? ' on' : ''), role: 'checkbox', 'aria-checked': String(x.done), 'aria-label': (x.done ? 'Décocher ' : 'Cocher ') + x.name, onclick: () => toggle(x) }, x.done ? icon('check', 16) : null),
-    h('button', { type: 'button', class: 'grow txt', onclick: () => openShopItem(x.id) }, h('span', { class: 't block' }, x.name), x.qty ? h('span', { class: 'muted sm' }, fmtQty(x.qty, x.unit)) : null), x.price > 0 ? h('span', { class: 'price' }, money(x.price)) : null);
-  for (const [ray, e] of RAYONS) { const items = todo.filter(x => (x.cat || 'Divers') === ray); if (items.length) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, `${e} ${ray}`, h('span', { class: 'n' }, items.length)), h('div', { class: 'list' }, items.map(row)))); }
-  const known = RAYONS.map(r => r[0]), other = todo.filter(x => !known.includes(x.cat || 'Divers')); if (other.length) el.append(h('div', { class: 'list' }, other.map(row)));
-  if (done.length) {
-    el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, 'Dans le panier', h('span', { class: 'n' }, done.length)), h('div', { class: 'list' }, done.map(row))));
-    el.append(h('div', { class: 'sticky-bar' }, btn(`Ranger ${done.length} produit${done.length > 1 ? 's' : ''}`, { class: 'btn primary grow', 'aria-label': `Ranger ${done.length} produit${done.length > 1 ? 's' : ''} dans le stock`, onclick: () => openShopToStock(done) }, 'box'), h('button', { type: 'button', class: 'btn tonal', 'aria-label': 'Retirer les articles cochés sans les ranger', title: 'Retirer sans ranger', onclick: () => { const old = S.data.shop.slice(); learnBought(old.filter(x => x.done)); mutate('shop', l => l.filter(x => !x.done)); toast('Articles retirés de la liste', { undo: () => set('shop', old) }); } }, icon('trash', 20))));
-  }
+  if (!list.length) { el.append(empty('🛒', 'Rien à acheter', 'Tape un produit juste au-dessus, ou remplis la liste depuis ta semaine : ce que tu as déjà est déduit automatiquement.')); return el; }
+  const toggle = x => { haptic(8); mutate('shop', l => l.map(y => y.id === x.id ? { ...y, done: !y.done, miss: false } : y)); };
+  const row = x => {
+    const sub = [x.qty ? fmtQty(x.qty, x.unit) : null, x.miss ? 'pas trouvé la dernière fois' : forText(x)].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
+    return h('div', { class: 'shop-item' + (x.done ? ' done' : '') + (x.miss && !x.done ? ' miss' : '') }, h('button', { type: 'button', class: 'cb' + (x.done ? ' on' : ''), role: 'checkbox', 'aria-checked': String(x.done), 'aria-label': (x.done ? 'Décocher ' : 'Cocher ') + x.name, onclick: () => toggle(x) }, x.done ? icon('check', 16) : null),
+      h('span', { class: 'si-e', 'aria-hidden': 'true' }, shopEmoji(x)),
+      h('button', { type: 'button', class: 'grow txt', onclick: () => openShopItem(x.id) }, h('span', { class: 't block' }, x.name), sub ? h('span', { class: 'muted sm si-sub' }, sub) : null), priceTag(x));
+  };
+  for (const [ray, items] of byRayon(todo, kb, S.data.prefs.aisles)) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, `${rayonEmoji(ray)} ${ray}`, h('span', { class: 'n' }, items.length)), h('div', { class: 'list' }, items.map(row))));
+  const ranger = (cls, label, ic) => btn(label, { class: 'btn ' + cls, 'aria-label': `Ranger ${done.length} produit${done.length > 1 ? 's' : ''} dans le stock`, onclick: () => openShopToStock(done) }, ic);
+  if (done.length) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, '🧺 Dans le panier', h('span', { class: 'n' }, done.length),
+    h('span', { class: 'gt-acts' }, ranger('tonal sm', 'Ranger', 'box'), h('button', { type: 'button', class: 'icon-btn gt-act', 'aria-label': 'Retirer les articles cochés sans les ranger', title: 'Retirer sans ranger', onclick: endShopping }, icon('trash', 19)))),
+    h('div', { class: 'list' }, done.map(row))));
+  // en bas, un seul gros bouton : le mode magasin (« Reprendre » si tu as déjà commencé), ou finir quand tout est coché (ranger ou pas)
+  el.append(h('div', { class: 'sticky-bar shop-bar' }, todo.length
+    ? btn(done.length ? 'Reprendre les courses' : 'Lancer les courses', { class: 'btn primary grow big', onclick: () => openShopMode() }, 'cart')
+    : btn('Terminer les courses', { class: 'btn primary grow big', onclick: openShopFinish }, 'check')));
   return el;
 }
 async function shareList() {
   const todo = S.data.shop.filter(x => !x.done); let txt = 'Liste de courses\n';
-  for (const [ray] of RAYONS) { const it = todo.filter(x => (x.cat || 'Divers') === ray); if (it.length) txt += `\n${ray}\n` + it.map(x => `- ${x.name}${x.qty ? ' (' + fmtQty(x.qty, x.unit) + ')' : ''}`).join('\n') + '\n'; }
+  for (const [ray, it] of byRayon(todo, kb, S.data.prefs.aisles)) txt += `\n${rayonEmoji(ray)} ${ray}\n` + it.map(x => `- ${x.name}${x.qty ? ' (' + fmtQty(x.qty, x.unit) + ')' : ''}`).join('\n') + '\n';
   try { if (navigator.share) { await navigator.share({ title: 'Liste de courses', text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(txt); toast('Liste copiée, colle-la dans un message'); } catch { toast('Le partage n’est pas disponible sur ce navigateur'); }
 }

@@ -5,10 +5,11 @@ import serve
 from playwright.sync_api import sync_playwright
 URL = serve.start()
 CHECK = """(where) => { const out = [];
-  for (const el of document.querySelectorAll('.btn > span, .chip, .seg button, .tabs button, .tag, .sc span, .acc-head .strong, .tabbar .tl, .sheet-head h2, .sea-ph, .sea-name, .pc-l, .pc-v, .tc-name, .b-n, .tagline .btn, .week-actions .btn span, .av-n, .rw-item span, .st-n, .pan-n, .pc-title, .pc-name, .lvl-n, .mo-l, .k-count, .k-always-t, .qp-row .strong, .move-opt .strong, .pc-g-t, .pc-g-s, .me-tile .strong, .g-head .strong, .bot-act, .back-week, .cov, .pan-n, .pan-s, .k-appl .k-more')) {
+  for (const el of document.querySelectorAll('.btn > span, .chip, .seg button, .tabs button, .tag, .sc span, .acc-head .strong, .tabbar .tl, .sheet-head h2, .sea-ph, .sea-name, .pc-l, .pc-v, .tc-name, .b-n, .tagline .btn, .week-actions .btn span, .sm-txt .t, .shop-bar .btn > span, .end-opt b, .end-opt span span, .sm-count, .qa-sug .chip, .help-rows li, .av-n, .rw-item span, .st-n, .pan-n, .pc-title, .pc-name, .lvl-n, .mo-l, .k-count, .k-always-t, .qp-row .strong, .move-opt .strong, .pc-g-t, .pc-g-s, .me-tile .strong, .g-head .strong, .bot-act, .back-week, .cov, .pan-n, .pan-s, .k-appl .k-more')) {
     const r = el.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight * 3) continue;
     if (el.closest('.sheet.r-sheet') && el.matches('.sheet-head h2')) continue;
-    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).webkitLineClamp === 'none') out.push(where + ' : « ' + el.textContent.trim().slice(0, 40) + ' »'); }
+    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).webkitLineClamp === 'none') out.push(where + ' : « ' + el.textContent.trim().slice(0, 40) + ' »');
+    const p = el.closest('.btn'); if (p && el !== p) { const b = p.getBoundingClientRect(); if (r.left < b.left - 1 || r.right > b.right + 1) out.push(where + ' : « ' + el.textContent.trim().slice(0, 40) + ' » dépasse de son bouton'); } }
   if (document.documentElement.scrollWidth > innerWidth) out.push(where + ' : débordement horizontal ' + document.documentElement.scrollWidth);
   return out; }"""
 found = []
@@ -31,6 +32,13 @@ with sync_playwright() as p:
             S().locator('.r-versions .chip', has_text='Nature').click(); pg.wait_for_timeout(400); assert S().locator('.r-versions').count() == 2; c('fiche variantes + versions'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             pg.fill('input[aria-label="Rechercher une recette"]', 'riz au lait'); pg.wait_for_timeout(500); pg.locator('.rec', has_text='versions').first.click(); pg.wait_for_timeout(450); c('fiche versions'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             pg.fill('input[aria-label="Rechercher une recette"]', ''); pg.wait_for_timeout(300)
+            # courses : liste avec prix et repas, mode magasin, aide d'un article, ordre des rayons
+            pg.click('#tabbar [data-tab=shop]'); pg.wait_for_timeout(250); q = pg.locator('input[aria-label="Ajouter à la liste"]'); q.fill('lessive, petits pois surgelés, crème fraîche, papier toilette, tomates cerises'); q.press('Enter'); pg.wait_for_timeout(400); c('courses')
+            pg.get_by_role('button', name='Lancer les courses').click(); pg.wait_for_timeout(500); c('mode magasin')
+            S().locator('.sm-info').first.click(); pg.wait_for_timeout(400); c('aide article'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            S().locator('.sm-hit').first.click(); pg.wait_for_timeout(400); c('mode magasin coché')
+            S().get_by_role('button', name='Ordre des rayons de mon magasin').click(); pg.wait_for_timeout(400); c('ordre des rayons'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            pg.get_by_role('button', name='Reprendre les courses').click(); pg.wait_for_timeout(500); S().get_by_role('button', name='Terminer les courses').last.click(); pg.wait_for_timeout(500); c('fin des courses'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             pg.click('#tabbar [data-tab=plan]'); pg.locator('.slot-add').first.click(); pg.wait_for_timeout(400); c('ajout repas'); S().locator('input').first.fill('Pâtes'); pg.wait_for_timeout(200); c('ajout repas tapé')
             S().locator('.qp-row').first.click(); pg.wait_for_timeout(400); pg.get_by_role('button', name='Options du repas').first.click(); pg.wait_for_timeout(300); S().get_by_role('button', name='Déplacer').click(); pg.wait_for_timeout(400); c('déplacer'); pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
             pg.click('#tabbar [data-tab=home]'); pg.get_by_role('button', name='Demander à mon assistant').click(); pg.wait_for_timeout(400); c('assistant')

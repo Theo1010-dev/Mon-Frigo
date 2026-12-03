@@ -1,5 +1,18 @@
 # Historique des versions de Mon Frigo
 
+## 1.20.0 — les courses, en grand
+- **« Lancer les courses »** : un gros bouton en bas de la liste ouvre le mode magasin. La liste passe rayon par rayon, dans l'ordre de ton magasin, en grand, et l'écran reste allumé. Un toucher = dans le panier.
+- **Des aides sur chaque article** (ⓘ) : où le trouver (« rayon frais, crèmes et beurres », « produits du monde »…), combien en prendre (« 660 g, ≈ 7 pièces », « un format de 500 g suffit », « une boîte de 6 »), comment bien le choisir, pour quel repas de la semaine, ce que tu as déjà à la maison, et par quoi le remplacer s'il n'y en a plus.
+- **« Pas trouvé »** : l'article reste sur ta liste pour la prochaine fois, avec une idée de remplacement. **« J'ai pris autre chose »** l'ajoute directement au panier.
+- **Ordre des rayons** : range-les comme dans ton magasin, la liste suit ce chemin (surgelés à la fin par défaut, pour qu'ils restent froids).
+- **Fin des courses, à ta façon** : le résumé (articles, prix, ce qui manque), puis deux choix. **« Terminer sans ranger »** : tu ranges toi-même, ce que tu as pris quitte la liste et le reste y reste. **« Ranger dans mon stock »** : l'appli range tout (la lessive et l'hygiène n'y vont pas, les surgelés vont au congélateur). Ton dernier choix passe en premier la fois suivante. Tu peux aussi scanner le ticket pour garder les vrais prix.
+- **Un prix pour chaque article, tout seul** : le tien si tu l'as noté, sinon celui de ton dernier ticket, sinon un prix moyen en magasin (≈), au paquet entier (20 g de raisins secs = un sachet). Le total est en haut de la liste.
+- **Ajout rapide** en haut de la liste : tape, Entrée, c'est ajouté ; le curseur reste là pour enchaîner. Le « + » sans rien d'écrit ouvre la saisie avec quantité et prix (le prix moyen s'y affiche).
+- **Nouveaux rayons** : Boissons, Hygiène & maison ; « petits pois surgelés » vont aux surgelés.
+- Chaque article dit **pour quel repas** il est (« pour Lasagnes »).
+- **« Toujours chez moi »** : tu peux maintenant y ajouter n'importe quel produit, même un que l'appli ne connaît pas (« sauce de mamie »…).
+- L'assistant comprend « je pars faire les courses » et propose de lancer le mode magasin ; ses prix de courses sont les mêmes que ceux de la liste.
+
 ## 1.19.1 — garniture et appareil séparés
 - **Dans la fiche, la garniture et l'appareil ne sont plus mélangés** : « Variante » choisit la garniture (Nature, Courgette, Crème, Lait de coco…) et, juste en dessous, « Version » choisit l'appareil (Plaques, Cookeo, Thermomix), seulement quand cette garniture existe en plusieurs versions.
 - Changer de garniture garde ton appareil quand c'est possible ; la carte compte les garnitures (« Velouté de potimarron : 4 variantes »).

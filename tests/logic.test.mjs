@@ -11,6 +11,7 @@ import { missingEquip, EQUIP, equipPlan, lockText, oneEach, versionLabel, versio
 import { guessType, TYPES } from '../js/types.js';
 import { explainStep, doneCues, simpleParts, stepTerms, stepTemps, stepIngredients } from '../js/explain.js';
 import { parseReceipt, receiptTotal } from '../js/receipt.js';
+import { estimate, rayonOf, howMuch, whereOf, rayonOrder, byRayon } from '../js/shopping.js';
 
 const kb = new KB(JSON.parse(fs.readFileSync('data/ingredients.json', 'utf8')));
 const cat = new Catalogue(JSON.parse(fs.readFileSync('data/recipes.json', 'utf8')), kb);
@@ -36,6 +37,23 @@ t('résolution des noms (accents, pluriels, alias)', () => {
   eq(R('carottes'), 'carotte'); eq(R('Courgettes'), 'courgette'); eq(R('champignons de Paris'), 'champignons');
 });
 t('suggestions de saisie', () => { eq(kb.suggest('poul')[0].id, 'poulet'); if (!kb.suggest('tom').some(i => i.id === 'tomate')) throw new Error('tomate absente'); });
+t('courses : rayon du magasin, prix toujours estimé, combien en prendre, ordre du magasin', () => {
+  const it = (name, qty, unit) => ({ name, ing: kb.resolve(name), qty: qty || null, unit: unit || 'pièce' });
+  eq(['Petits pois surgelés', 'Lessive', 'Eau', 'Coca', 'Courgettes', 'Café', 'Papier toilette'].map(n => rayonOf(it(n), kb)), ['Surgelés', 'Hygiène & maison', 'Boissons', 'Boissons', 'Fruits & légumes', 'Épicerie', 'Hygiène & maison']);
+  // le tien, sinon le dernier payé, sinon le prix moyen ; jamais rien
+  eq(estimate({ ...it('Lait'), price: 1.35 }, kb), { v: 1.35, how: 'mine' }); eq(estimate(it('Lait'), kb, 1.2), { v: 1.2, how: 'learned' });
+  eq(['Lait', 'Lessive', 'Truc inconnu', 'Sel', 'Miel', 'Glace'].every(n => estimate(it(n), kb).v > 0), true);
+  // on paie un paquet entier (200 g de pâtes = un paquet), mais les légumes au poids
+  eq(estimate(it('Pâtes', 200, 'g'), kb).v, estimate(it('Pâtes'), kb).v); eq(estimate(it('Raisins secs', 20, 'g'), kb).v > 1, true);
+  near(estimate(it('Courgettes', 500, 'g'), kb).v, 1.4); eq(estimate(it('Ail', 2, 'gousse'), kb).v >= 0.4, true, 'une tête d’ail');
+  eq([howMuch(it('Courgettes', 500, 'g'), kb), howMuch(it('Œufs', 4, 'pièce'), kb), howMuch(it('Pâtes', 300, 'g'), kb), howMuch(it('Lait'), kb), howMuch(it('Cumin', 1, 'pot'), kb)],
+    ['≈ 2 pièces', 'Une boîte de 6 suffit', 'Un format de 500 g suffit', 'Format courant : 1 l', '']);
+  eq([!!whereOf(it('Crème fraîche'), kb, true), whereOf(it('Lessive'), kb, true), whereOf(it('Lessive'), kb)], [true, '', 'Hygiène et entretien']);
+  // l'ordre de ton magasin d'abord, les autres rayons ensuite ; par défaut les surgelés à la fin
+  eq(rayonOrder().at(-1), 'Surgelés'); eq(rayonOrder(['Épicerie', 'Fruits & légumes']).slice(0, 2), ['Épicerie', 'Fruits & légumes']); eq(rayonOrder(['zzz', 'Épicerie', 'Épicerie']).length, 10);
+  eq(byRayon([it('Lessive'), it('Glace'), it('Courgettes')], kb).map(x => x[0]), ['Fruits & légumes', 'Hygiène & maison', 'Surgelés']);
+  eq(byRayon([it('Lessive'), it('Glace'), it('Courgettes')], kb, ['Surgelés']).map(x => x[0])[0], 'Surgelés');
+});
 t('FIFO : le lot qui expire en premier est consommé en premier', () => {
   let s = []; const mk = (expiry, qty) => ({ ing: 'lait', name: 'Lait', qty, unit: 'cl', zone: 'frigo', expiry, added: TODAY });
   s = addOrMerge(s, mk('2026-10-20', 50)); s = addOrMerge(s, mk('2026-10-15', 50));
@@ -113,6 +131,7 @@ t('courses : déduction du stock, sans double comptage entre repas', () => {
   const days = ['2026-10-13', '2026-10-14']; const needs = needsFor(plan, days, cat, kb);
   let s = addOrMerge([], { ing: 'lardons', name: 'Lardons', qty: 100, unit: 'g', zone: 'frigo', expiry: addDays(TODAY, 5), added: TODAY });
   const list = buildShopping(needs, s, kb, TODAY); const lard = list.find(x => x.ing === 'lardons'); near(lard.qty, 100); eq(lard.unit, 'g');
+  eq(lard.rids, ['pates-carbonara'], 'pour quel repas');
   if (list.find(x => x.ing === 'pates').qty < 400) throw new Error('pâtes: ' + JSON.stringify(list.find(x => x.ing === 'pates')));
   if (list.some(x => x.ing === 'poivre')) throw new Error('le poivre ne doit pas être acheté');
 });
@@ -203,7 +222,7 @@ t('assistant : savoir de cuisine (cuissons, sécurité, astuces)', () => {
   for (const [q, w] of [['combien de temps cuire des pâtes', '1 litre d’eau pour 100 g'], ['comment cuire le riz', 'absorption'], ['oeuf mollet combien de minutes', 'Mollet'], ['à quelle température le poulet est cuit', '74 °C'],
     ['ma sauce est trop salée', 'non salé'], ['ma mayo est ratée', 'bol propre'], ['je peux recongeler de la viande décongelée ?', 'cuisiner puis congeler'], ['différence DLC DDM', 'consommer de préférence'],
     ['combien de temps garder les restes', '2 à 3 jours'], ['restes de riz de la veille', '24 h'], ['comment savoir si un oeuf est frais', 'flotte'], ['combien de pâtes par personne', '80 à 100 g'],
-    ['où je règle mon équipement', 'Mon équipement'], ['comment changer de téléphone sans perdre mes données', 'Sauvegarde'], ['raconte moi une blague', ''], ['t es une IA ?', 'téléphone']]) {
+    ['où je règle mon équipement', 'Mon équipement'], ['comment marche le mode courses en magasin', 'Lancer les courses'], ['d où viennent les prix des articles de ma liste', 'prix moyen'], ['ajouter un produit inconnu dans toujours chez moi', 'ne connaît pas'], ['comment changer de téléphone sans perdre mes données', 'Sauvegarde'], ['raconte moi une blague', ''], ['t es une IA ?', 'téléphone']]) {
     const a = k(q); if (!a || !a.includes(w)) throw new Error(`« ${q} » → ${a.slice(0, 80) || 'rien'}`); }
   eq([know('il me reste des oeufs ?'), know('une recette de lasagnes')].map(Boolean), [false, false], 'pas de fiche hors sujet');
 });

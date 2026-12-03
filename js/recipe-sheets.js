@@ -57,7 +57,7 @@ export function openRecipe(rid, opts = {}) {
       ul.append(h('li', { class: 'ing ' + row.state }, h('span', { class: 'e' }, k ? k.emoji : '•'), h('span', { class: 'grow' }, h('span', { class: 'strong block' }, ingName(row.id)), h('span', { class: 'muted sm' }, sub)), h('span', { class: 'qty' }, fmtQty(row.need.qty, row.need.unit)), h('span', { class: 'st ' + cls, title: sub }, icon(ic, 14))));
     }
     ingBox.append(ul);
-    if (cov.missing.length) ingBox.append(btn(`Ajouter ${cov.missing.length > 1 ? `les ${cov.missing.length} produits manquants` : 'le produit manquant'} aux courses`, { class: 'btn soft block', onclick: () => { const n = A.addMissingToShop(cov.missing); toast(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses` : 'Déjà dans tes courses'); } }, 'cart'));
+    if (cov.missing.length) ingBox.append(btn(`Ajouter ${cov.missing.length > 1 ? `les ${cov.missing.length} produits manquants` : 'le produit manquant'} aux courses`, { class: 'btn soft block', onclick: () => { const n = A.addMissingToShop(cov.missing, r.id); toast(n ? `${n} produit${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} aux courses` : 'Déjà dans tes courses'); } }, 'cart'));
   }
   const top = h('div', { class: 'r-top', style: tint(r) }, plate(r, kb, 'xxl'), h('h1', null, r.t),
     meta([['clock', durTxt(r, true)], ['utensils', r.d], r.costKnown && r.costPer > 0 ? ['coin', `≈ ${money(r.costPer)} par pers.`] : null, r.custom && !(r.e || []).length ? null : ['flame', appliances(r)]]),

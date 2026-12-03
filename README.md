@@ -11,7 +11,7 @@ Tout fonctionne hors ligne, et tes données restent sur ton téléphone.
 - **Stock** par zone (frigo, congélateur, placard, autres), dates limites estimées, ajout rapide, scanner de code-barres, ticket de caisse lu sur la photo (Super U, Leclerc, Lidl… : photo recadrée et nettoyée, prix vérifiés avec le total), vue « Ma cuisine ».
 - **Recettes** : 1 336 recettes (851 écrites à la main) sur 1 065 cartes : un plat en plusieurs versions d'appareil ou de garniture n'a qu'une carte, avec le choix dans la fiche ; temps d'attente (frigo, repos, marinade) affiché à part ; catalogue relu automatiquement à chaque `npm run data`, moments du repas, filtres, recettes perso personnalisables (icône, moment, appareils…), mode cuisine (quantités par étape, « Je ne comprends pas », « C'est bon quand ? », minuteur quand l'étape donne un temps).
 - **Semaine** : midi/soir, ajout express de n'importe quel plat (Resto, Restes, Mange dehors, Pique-nique en un toucher), déplacement, remplissage automatique selon le stock.
-- **Courses** : générées depuis la semaine, rangées par rayon, partage, rangement dans le stock en un geste.
+- **Courses** : ajout rapide, générées depuis la semaine (avec le repas qui en a besoin), rangées par rayon dans l'ordre de ton magasin, un prix pour chaque article (le tien, le dernier payé ou un prix moyen), mode magasin « Lancer les courses » (aides par article, « pas trouvé », écran allumé), partage, rangement dans le stock en un geste.
 - **Frigo, l'assistant** : on lui écrit comme à quelqu'un (fautes et abréviations comprises) ; il connaît ton frigo et la cuisine (cuissons, conversions, astuces, remplaçants), explique une étape, et on peut lui parler au micro. Tout est calculé sur le téléphone.
 - **Profil façon jeu** : personnage, XP, succès, passeport ; six ambiances en clair et en sombre.
 - **Sauvegarde** : export/import JSON, envoi vers un autre téléphone.
@@ -34,7 +34,7 @@ js/            modules ES (un fichier par sujet)
   receipt-sheets.js, onboarding.js      les fenêtres (« sheets ») par thème
   brain.js       compréhension des phrases (pur, testé) ; know.js (savoir de cuisine, conversions) ; assistant.js (la discussion) ; mascot.js
   equipment.js   « Mon équipement » (recettes grisées faute d'appareil)
-  recipes.js, plan.js, stock.js, kb.js, units.js, habits.js…   la logique
+  recipes.js, plan.js, stock.js, shopping.js (rayons, prix, aides en magasin), kb.js, units.js, habits.js…   la logique
   profile.js, rpg.js, avatar.js, theme.js, season.js, guide.js  profil, jeu, ambiances
 assets/        icônes, polices, lecteur de ticket (Tesseract)
 data/          ingredients.json et recipes.json (générés, à ne pas éditer à la main)

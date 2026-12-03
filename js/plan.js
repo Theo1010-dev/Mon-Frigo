@@ -18,8 +18,8 @@ export function needsFor(plan, days, cat, kb, { skipDone = true } = {}) {
     for (const [id, q, u] of scaleIngredients(r, e.serv || 2)) {
       const k = kb.get(id); if (kb.isPantry(id)) continue;
       const g = toGrams(k, q, u);
-      const key = id; if (!m.has(key)) m.set(key, { id, g: 0, loose: [], unit: u });
-      const x = m.get(key);
+      const key = id; if (!m.has(key)) m.set(key, { id, g: 0, loose: [], unit: u, rids: [] });
+      const x = m.get(key); if (!x.rids.includes(r.id)) x.rids.push(r.id);   // pour quels repas (affiché dans les courses)
       if (g != null) { x.g += g; x.unit = x.unit || u; } else x.loose.push([q, u]);
     }
   }
@@ -37,9 +37,9 @@ function friendlyUnit(k, recipeUnit) {
 // calcule ce qu'il faut acheter après déduction du stock (sans double comptage entre repas)
 export function buildShopping(needs, stock, kb, today, outStaples = []) {
   const out = [];
-  for (const { id, g, loose, unit } of needs.values()) {
-    const k = kb.get(id);
-    if (k && ['spice', 'condiment', 'herb'].includes(k.role) && (SPOONISH.includes(canonUnit(unit)) || g < 40)) { if (!available(stock, k, id, unit, today).present) out.push({ ing: id, name: k.n, qty: 1, unit: k.role === 'herb' ? 'bouquet' : 'pot', cat: k.cat }); continue; }
+  for (const { id, g, loose, unit, rids: rs = [] } of needs.values()) {
+    const k = kb.get(id), rids = rs.slice(0, 4);
+    if (k && ['spice', 'condiment', 'herb'].includes(k.role) && (SPOONISH.includes(canonUnit(unit)) || g < 40)) { if (!available(stock, k, id, unit, today).present) out.push({ ing: id, name: k.n, qty: 1, unit: k.role === 'herb' ? 'bouquet' : 'pot', cat: k.cat, rids }); continue; }
     const u = friendlyUnit(k, unit);
     const a = available(stock, k, id, 'g', today);
     let missingG = g - (a.known ? a.have : a.have);
@@ -48,9 +48,9 @@ export function buildShopping(needs, stock, kb, today, outStaples = []) {
       let qty = fromGrams(k, missingG, u);
       if (qty == null) { qty = missingG; }
       const rounded = ['g'].includes(u) ? Math.ceil(qty / 10) * 10 : u === 'cl' ? Math.ceil(qty) : Math.ceil(qty - 1e-6);
-      out.push({ ing: id, name: k ? k.n : id, qty: rounded, unit: ['g'].includes(u) && !fromGrams(k, 1, u) ? 'g' : u, cat: k ? k.cat : 'Divers' });
+      out.push({ ing: id, name: k ? k.n : id, qty: rounded, unit: ['g'].includes(u) && !fromGrams(k, 1, u) ? 'g' : u, cat: k ? k.cat : 'Divers', rids });
     }
-    for (const [q, lu] of loose) { if (!available(stock, k, id, lu, today).present) out.push({ ing: id, name: k ? k.n : id, qty: q, unit: lu, cat: k ? k.cat : 'Divers' }); }
+    for (const [q, lu] of loose) { if (!available(stock, k, id, lu, today).present) out.push({ ing: id, name: k ? k.n : id, qty: q, unit: lu, cat: k ? k.cat : 'Divers', rids }); }
   }
   return out;
 }

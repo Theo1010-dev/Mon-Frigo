@@ -64,7 +64,7 @@ function openReceiptReview(items, ticketTotal = null) {
     o.check.addEventListener('change', () => { o.el.classList.toggle('off', !o.check.checked); upd(); });
     return o;
   });
-  const shopMatches = () => S.data.shop.filter(x => !x.done && rows.some(o => o.check.checked && (norm(o.name.value) === norm(x.name) || (o.ing && o.ing === x.ing))));
+  const shopMatches = () => S.data.shop.filter(x => rows.some(o => o.check.checked && (norm(o.name.value) === norm(x.name) || (o.ing && o.ing === x.ing))));
   const rmShop = h('input', { type: 'checkbox', checked: true }), rmLabel = h('span'), rmRow = h('label', { class: 'check' }, rmShop, rmLabel);
   const go = btn('', { class: 'btn primary block', onclick: submit }, 'box');
   function upd() { const n = rows.filter(o => o.check.checked).length, m = shopMatches().length; go.querySelector('span:last-child').textContent = `Ajouter ${n} produit${n > 1 ? 's' : ''} au stock`; go.disabled = !n; rmLabel.textContent = `Retirer de ma liste de courses ce que j’ai retrouvé (${m})`; rmRow.hidden = !m; }

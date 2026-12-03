@@ -128,7 +128,7 @@ with sync_playwright() as p:
     def _():
         # le dimanche, la semaine n'a plus qu'un repas à compléter : on s'assure d'avoir 2 produits à cocher
         if pg.locator('.shop-item:not(.done)').count() < 2:
-            pg.click('.fab'); pg.wait_for_timeout(300); sheet().locator('input').first.fill('Riz'); sheet().get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(400)
+            pg.click('.qa-go'); pg.wait_for_timeout(300); sheet().locator('input').first.fill('Riz'); sheet().get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(400)
         shop = D()['shop']; qty = lambda nm: sum(x['qty'] for x in D()['stock'] if x['name'] == nm)
         pg.locator('.shop-item .cb').nth(0).click(); pg.wait_for_timeout(150); pg.locator('.shop-item:not(.done) .cb').first.click(); pg.wait_for_timeout(300)
         picked = [x for x in D()['shop'] if x['done']]; before = {x['name']: qty(x['name']) for x in picked}
@@ -139,10 +139,10 @@ with sync_playwright() as p:
 
     @step('Courses : ajout manuel sans doublon')
     def _():
-        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Pain'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
-        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('pain'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
+        pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Pain'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
+        pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('pain'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
         prev = [x for x in D()['shop'] if x['ing'] == 'pain' and not x['done']]; prevq = (prev[0]['qty'] or 0) if prev and prev[0]['unit'] == 'tranche' else 0
-        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('pain'); s.locator('input').nth(1).fill('2'); s.locator('select').select_option('tranche'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
+        pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('pain'); s.locator('input').nth(1).fill('2'); s.locator('select').select_option('tranche'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
         pains=[x for x in D()['shop'] if x['ing'] == 'pain' and not x['done']]; assert len(pains) == 1 and pains[0]['qty'] == prevq + 2, (prevq, [(x['name'],x['qty'],x['unit']) for x in pains])
         assert len(pains) == 1, [ (x['name'],x['qty'],x['unit'],x['src']) for x in D()['shop'] if 'ain' in x['name']]
 
@@ -302,16 +302,64 @@ with sync_playwright() as p:
 
     @step('Courses : prix, unité reconnue, ajout de plusieurs articles, vider puis annuler')
     def _():
-        tab('shop'); pg.click('.fab'); pg.wait_for_timeout(300); s = sheet()
+        tab('shop'); pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet()
         s.locator('input').first.fill('Huile de tournesol'); s.locator('input[aria-label="Prix en euros"]').fill('2,49'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
         it = [x for x in D()['shop'] if x['ing'] == 'huile-olive'][0]; assert it['price'] == 2.49 and it['unit'] == 'c. à soupe', it
-        pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Jus de pomme'); pg.wait_for_timeout(100)
+        pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Jus de pomme'); pg.wait_for_timeout(100)
         assert s.locator('select').input_value() == 'cl', 'unité non reconnue'
         s.locator('input').first.fill('farine, sucre en poudre, levure'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
         ings = {x['ing'] for x in D()['shop'] if not x['done']}; assert {'farine', 'sucre', 'levure'} <= ings, ings
         assert pg.get_by_text('2,49 €').count() >= 1
         n = len(D()['shop']); pg.get_by_role('button', name='Vider toute la liste').click(); pg.wait_for_timeout(300); assert D()['shop'] == []
         pg.get_by_role('button', name='Annuler').click(); pg.wait_for_timeout(300); assert len(D()['shop']) == n
+
+    @step('Courses v2 : ajout rapide, prix moyen, rayons ; mode magasin (aide, pas trouvé, imprévu, ordre des rayons, fin → ranger)')
+    def _():
+        tab('shop'); qa = lambda: pg.locator('input[aria-label="Ajouter à la liste"]')
+        for t in ['Lessive', 'petits pois surgelés']: qa().fill(t); qa().press('Enter'); pg.wait_for_timeout(350)
+        assert qa().evaluate('e => e === document.activeElement'), 'le curseur reste dans le champ pour enchaîner'
+        les = pg.locator('.shop-item', has_text='Lessive'); assert '≈' in les.inner_text() and '€' in les.inner_text(), les.inner_text()
+        assert pg.locator('section', has_text='Hygiène & maison').locator('.shop-item', has_text='Lessive').count() == 1
+        assert pg.locator('section', has_text='Surgelés').locator('.shop-item', has_text='Petits pois').count() == 1
+        qa().fill('zz'); pg.wait_for_timeout(150); assert pg.locator('.qa-sug .chip', has_text='« zz »').count() == 1; qa().fill('')
+        pg.get_by_role('button', name='Lancer les courses').click(); pg.wait_for_timeout(600); s = sheet()
+        assert s.locator('.sm-count').inner_text().startswith('0 sur'), s.locator('.sm-count').inner_text()
+        rays = [e.inner_text() for e in s.locator('.sm-ray .group-title').all()]; assert 'Surgelés' in rays[-1] and 'Rayon suivant' in rays[0], rays
+        s.locator('.sm-item', has_text='Lessive').locator('.sm-hit').click(); pg.wait_for_timeout(450)
+        assert any(x['name'] == 'Lessive' and x['done'] for x in D()['shop']) and s.locator('.sm-count').inner_text().startswith('1 sur')
+        s.locator('.sm-item', has_text='Petits pois').locator('.sm-info').click(); pg.wait_for_timeout(450); hs = sheet()
+        assert 'Où' in hs.inner_text() and 'Prix' in hs.inner_text(), hs.inner_text()[:200]
+        hs.get_by_role('button', name='Pas trouvé').click(); pg.wait_for_timeout(450)
+        assert any(x['name'].startswith('Petits pois') and x.get('miss') and not x['done'] for x in D()['shop'])
+        s = sheet(); assert s.locator('.sm-ray', has_text='Pas trouvé').count() == 1
+        s.locator('input[aria-label="Ajouter un article pris en plus"]').fill('Chocolat noir'); s.locator('input[aria-label="Ajouter un article pris en plus"]').press('Enter'); pg.wait_for_timeout(400)
+        assert any(x['name'] == 'Chocolat noir' and x['done'] for x in D()['shop']), 'imprévu directement dans le panier'
+        s.get_by_role('button', name='Ordre des rayons de mon magasin').click(); pg.wait_for_timeout(400); o = sheet()
+        o.get_by_role('button', name='Monter Surgelés').click(); o.get_by_role('button', name='Enregistrer').click(); pg.wait_for_timeout(400)
+        assert D()['prefs']['aisles'][-2] == 'Surgelés', D()['prefs'].get('aisles')
+        sheet().get_by_role('button', name='Terminer les courses').last.click(); pg.wait_for_timeout(600); f = sheet()
+        assert 'Pas trouvé' in f.inner_text(), f.inner_text()[:300]
+        f.get_by_role('button', name='Ranger', exact=False).first.click(); pg.wait_for_timeout(500)
+        assert 'Lessive' in sheet().inner_text() and 'pas à manger' in sheet().inner_text()
+        sheet().get_by_role('button', name='Ranger dans le stock').click(); pg.wait_for_timeout(500)
+        d = D(); assert not any(x['done'] for x in d['shop']), 'panier rangé'
+        assert any(x['name'] == 'Chocolat noir' for x in d['stock']) and not any(x['name'] == 'Lessive' for x in d['stock']), 'la lessive ne va pas dans le stock'
+        assert any(x['name'].startswith('Petits pois') for x in d['shop']), 'le pas-trouvé reste sur la liste'
+        assert pg.locator('.shop-item', has_text='Petits pois').locator('.si-sub').inner_text().lower().find('pas trouvé') >= 0
+        # finir sans ranger : ce qui est pris quitte la liste, rien n'entre dans le stock ; ce choix passe en premier la fois suivante
+        for t in ['Biscottes', 'Cornflakes']: qa().fill(t); qa().press('Enter'); pg.wait_for_timeout(300)
+        st = json.dumps(D()['stock'], sort_keys=True)
+        pg.get_by_role('button', name='Lancer les courses').click(); pg.wait_for_timeout(500); s = sheet()
+        for t in ['Biscottes', 'Cornflakes']: s.locator('.sm-item', has_text=t).locator('.sm-hit').click(); pg.wait_for_timeout(350)
+        s.get_by_role('button', name='Terminer les courses').last.click(); pg.wait_for_timeout(600); f = sheet()
+        assert f.locator('.end-opt').count() == 2 and f.locator('.end-opt.main').inner_text().startswith('Ranger'), f.inner_text()[:200]
+        f.get_by_role('button', name='Terminer sans ranger', exact=False).click(); pg.wait_for_timeout(500)
+        d = D(); assert not any(x['done'] for x in d['shop']) and json.dumps(d['stock'], sort_keys=True) == st and d['prefs'].get('shopEnd') == 'manual', d['prefs'].get('shopEnd')
+        assert not any(x['name'] in ('Biscottes', 'Cornflakes') for x in d['shop']) and any(x['name'].startswith('Petits pois') for x in d['shop'])
+        qa().fill('Biscottes'); qa().press('Enter'); pg.wait_for_timeout(300); pg.get_by_role('button', name='Lancer les courses').click(); pg.wait_for_timeout(500); s = sheet()
+        s.locator('.sm-item', has_text='Biscottes').locator('.sm-hit').click(); pg.wait_for_timeout(350); s.get_by_role('button', name='Terminer les courses').last.click(); pg.wait_for_timeout(600)
+        assert sheet().locator('.end-opt.main').inner_text().startswith('Terminer sans ranger'), 'le dernier choix passe en premier'
+        sheet().get_by_role('button', name='Terminer sans ranger', exact=False).click(); pg.wait_for_timeout(400)
 
     @step('Cuisson : arrêter sans rien retirer du stock')
     def _():
@@ -368,7 +416,7 @@ with sync_playwright() as p:
         assert s.get_by_text('habitudes', exact=False).count() >= 1; close_sheets()
         tab('shop')
         for _ in range(2):
-            pg.click('.fab'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Brioche tranchée'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
+            pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Brioche tranchée'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
             pg.locator('.shop-item', has_text='Brioche tranchée').locator('.cb').click(); pg.wait_for_timeout(200)
             pg.get_by_role('button', name='Retirer les articles cochés sans les ranger').click(); pg.wait_for_timeout(300)
         assert pg.get_by_text('Tes habituels').count() == 1 and pg.locator('.chip', has_text='Brioche tranchée').count() == 1, 'habituels absents'
@@ -602,6 +650,12 @@ with sync_playwright() as p:
         pg.locator('.acc.open input[aria-label^="Ajouter un autre produit"]').fill('crème fra'); pg.wait_for_timeout(250); pg.locator('.acc.open .pan .chips.wrap .chip').first.click(); pg.wait_for_timeout(300)
         assert 'creme' in D()['prefs']['pantry'], D()['prefs']['pantry']
         pg.locator('.acc.open .pan-tile.on', has_text='Crème').click(); pg.wait_for_timeout(250); assert 'creme' not in D()['prefs']['pantry']
+        # un produit que l'appli ne connaît pas : ajouté quand même (Entrée), rangé dans « Ajoutés par toi »
+        inp = pg.locator('.acc.open input[aria-label^="Ajouter un autre produit"]'); inp.fill('Sauce de mamie'); pg.wait_for_timeout(200)
+        assert pg.locator('.acc.open .pan .chips.wrap .chip', has_text='Ajouter « Sauce de mamie »').count() == 1; inp.press('Enter'); pg.wait_for_timeout(300)
+        cid = [i for i in D()['prefs']['pantry'] if i.startswith('c-')]; assert cid and any(c['id'] == cid[0] for c in D()['customIng']), D()['prefs']['pantry']
+        assert pg.locator('.acc.open .pan-tile.on', has_text='Sauce de mamie').count() == 1
+        pg.locator('.acc.open .pan-tile.on', has_text='Sauce de mamie').click(); pg.wait_for_timeout(250); assert not any(i.startswith('c-') for i in D()['prefs']['pantry'])
         tab('recipes'); pg.fill('input[aria-label="Rechercher une recette"]', 'spaghetti ail'); pg.wait_for_timeout(350); pg.locator('.rec').first.click(); pg.wait_for_timeout(400)
         row = sheet().locator('.ing', has_text='Huile d\'olive').first; assert 'Toujours chez toi' in row.inner_text() and row.locator('.st.ok').count() == 1, row.inner_text(); close_sheets()
         tab('stock'); assert pg.locator('.pan-card').count() == 1; pg.locator('.pan-card').click(); pg.wait_for_timeout(400); assert sheet().locator('.pan-tile.on').count() >= 3; close_sheets()
