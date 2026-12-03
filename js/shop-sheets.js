@@ -124,7 +124,7 @@ export function openShopMode() {
   const lock = async () => { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} };
   const vis = () => { if (document.visibilityState === 'visible') lock(); };
   lock(); document.addEventListener('visibilitychange', vis);
-  const box = h('div', { class: 'sm' });
+  const box = h('div', { class: 'smode' });
   const take = (x, el) => { haptic(14); if (el) el.classList.add('taking'); setTimeout(() => { setShop(x.id, { done: true, miss: false }); draw(); }, el ? 160 : 0); };
   const putBack = x => { haptic(8); setShop(x.id, { done: false }); draw(); };
   const row = x => {

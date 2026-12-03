@@ -287,7 +287,7 @@ export function viewShop() {
   for (const [ray, items] of byRayon(todo, kb, S.data.prefs.aisles)) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, `${rayonEmoji(ray)} ${ray}`, h('span', { class: 'n' }, items.length)), h('div', { class: 'list' }, items.map(row))));
   const ranger = (cls, label, ic) => btn(label, { class: 'btn ' + cls, 'aria-label': `Ranger ${done.length} produit${done.length > 1 ? 's' : ''} dans le stock`, onclick: () => openShopToStock(done) }, ic);
   if (done.length) el.append(h('section', { class: 'stack' }, h('h3', { class: 'group-title' }, '🧺 Dans le panier', h('span', { class: 'n' }, done.length),
-    h('span', { class: 'gt-acts' }, ranger('tonal sm', 'Ranger', 'box'), h('button', { type: 'button', class: 'icon-btn gt-act', 'aria-label': 'Retirer les articles cochés sans les ranger', title: 'Retirer sans ranger', onclick: endShopping }, icon('trash', 19)))),
+    todo.length ? h('span', { class: 'gt-acts' }, ranger('tonal sm', 'Ranger', 'box'), h('button', { type: 'button', class: 'icon-btn gt-act', 'aria-label': 'Retirer les articles cochés sans les ranger', title: 'Retirer sans ranger', onclick: endShopping }, icon('trash', 19))) : null),   // tout est coché : le gros bouton du bas suffit
     h('div', { class: 'list' }, done.map(row))));
   // en bas, un seul gros bouton : le mode magasin (« Reprendre » si tu as déjà commencé), ou finir quand tout est coché (ranger ou pas)
   el.append(h('div', { class: 'sticky-bar shop-bar' }, todo.length

@@ -21,6 +21,11 @@ const eq = (a, b, m = '') => { if (JSON.stringify(a) !== JSON.stringify(b)) thro
 const near = (a, b, m = '') => { if (Math.abs(a - b) > 0.01 * Math.max(1, Math.abs(b))) throw new Error(`${m} attendu ≈${b}, reçu ${a}`); };
 const TODAY = '2026-10-13';
 
+t('styles : les petites classes communes (.sm, .muted…) ne sont définies qu’une fois (pas de collision de noms)', () => {
+  const css = fs.readFileSync('styles.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const c of ['sm', 'muted', 'faint', 'strong', 'grow', 'stack', 'row', 'block', 'list', 'item', 'chip', 'btn', 'input', 'panel', 'price'])
+    eq((css.match(new RegExp(`(^|\\})\\s*\\.${c}\\s*\\{`, 'gm')) || []).length, 1, `.${c}`);
+});
 t('conversions de base', () => {
   near(convert(null, 1, 'kg', 'g'), 1000); near(convert(null, 10, 'cl', 'ml'), 100); near(convert(null, 1, 'l', 'cl'), 100);
   near(convert(kb.get('oignon'), 2, 'pièce', 'g'), 300); near(convert(kb.get('oeufs'), 330, 'g', 'pièce'), 6);

@@ -327,7 +327,7 @@ button.item:active, .mini-slot:active, .rec:active, .slot:active, .qp-row:active
 @media (max-width: 359px) { .sm-e { display: none; } .sm-hit { gap: 4px; padding-left: 2px; } .sm-hit .price { font-size: 13px; } .sm-info { width: 34px; } }
 .shop-bar .btn.tonal { padding: 0 14px; }
 .sm-sheet .sheet-body { padding-top: 4px; }
-.sm { display: flex; flex-direction: column; gap: 18px; }
+.smode { display: flex; flex-direction: column; gap: 18px; }
 .sm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: -10px; }
 .sm-count { font-weight: 650; } .sm-count b { font-family: var(--display); font-size: 30px; font-weight: 760; letter-spacing: -.02em; margin-right: 2px; }
 .sm-hint { margin: -6px 2px 0; }

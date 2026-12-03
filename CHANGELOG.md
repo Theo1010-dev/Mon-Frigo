@@ -1,5 +1,9 @@
 # Historique des versions de Mon Frigo
 
+## 1.20.1
+- Le bouton « Ranger » de « Dans le panier » est de nouveau bien aligné (icône et texte sur une ligne), et il disparaît quand tout est coché : le gros bouton « Terminer les courses » suffit.
+- Correction d'un nom de style en double qui pouvait déranger de petits textes ailleurs dans l'appli ; un test l'empêche maintenant de revenir.
+
 ## 1.20.0 — les courses, en grand
 - **« Lancer les courses »** : un gros bouton en bas de la liste ouvre le mode magasin. La liste passe rayon par rayon, dans l'ordre de ton magasin, en grand, et l'écran reste allumé. Un toucher = dans le panier.
 - **Des aides sur chaque article** (ⓘ) : où le trouver (« rayon frais, crèmes et beurres », « produits du monde »…), combien en prendre (« 660 g, ≈ 7 pièces », « un format de 500 g suffit », « une boîte de 6 »), comment bien le choisir, pour quel repas de la semaine, ce que tu as déjà à la maison, et par quoi le remplacer s'il n'y en a plus.

@@ -132,8 +132,9 @@ with sync_playwright() as p:
         shop = D()['shop']; qty = lambda nm: sum(x['qty'] for x in D()['stock'] if x['name'] == nm)
         pg.locator('.shop-item .cb').nth(0).click(); pg.wait_for_timeout(150); pg.locator('.shop-item:not(.done) .cb').first.click(); pg.wait_for_timeout(300)
         picked = [x for x in D()['shop'] if x['done']]; before = {x['name']: qty(x['name']) for x in picked}
-        pg.get_by_role('button', name='Ranger 2 produits dans le stock', exact=True).click(); pg.wait_for_timeout(400)
-        sheet().get_by_role('button', name='Ranger dans le stock').click(); pg.wait_for_timeout(400)
+        if pg.get_by_role('button', name='Ranger 2 produits dans le stock', exact=True).count(): pg.get_by_role('button', name='Ranger 2 produits dans le stock', exact=True).click()
+        else: pg.get_by_role('button', name='Terminer les courses').click(); pg.wait_for_timeout(400); sheet().locator('.end-opt', has_text='Ranger dans mon stock').click()   # tout était coché
+        pg.wait_for_timeout(400); sheet().get_by_role('button', name='Ranger dans le stock').click(); pg.wait_for_timeout(400)
         d = D(); assert len(d['shop']) == len(shop) - 2, ('courses', len(shop), len(d['shop']))
         for nm, q0 in before.items(): assert qty(nm) > q0, ('quantité non ajoutée', nm, q0, qty(nm))
 
@@ -418,7 +419,9 @@ with sync_playwright() as p:
         for _ in range(2):
             pg.click('.qa-go'); pg.wait_for_timeout(300); s = sheet(); s.locator('input').first.fill('Brioche tranchée'); s.get_by_role('button', name='Ajouter', exact=True).click(); pg.wait_for_timeout(300)
             pg.locator('.shop-item', has_text='Brioche tranchée').locator('.cb').click(); pg.wait_for_timeout(200)
-            pg.get_by_role('button', name='Retirer les articles cochés sans les ranger').click(); pg.wait_for_timeout(300)
+            if pg.get_by_role('button', name='Retirer les articles cochés sans les ranger').count(): pg.get_by_role('button', name='Retirer les articles cochés sans les ranger').click()
+            else: pg.get_by_role('button', name='Terminer les courses').click(); pg.wait_for_timeout(400); sheet().locator('.end-opt', has_text='Terminer sans ranger').click()
+            pg.wait_for_timeout(300)
         assert pg.get_by_text('Tes habituels').count() == 1 and pg.locator('.chip', has_text='Brioche tranchée').count() == 1, 'habituels absents'
         pg.locator('.chip', has_text='Brioche tranchée').click(); pg.wait_for_timeout(300); assert any(x['name'] == 'Brioche tranchée' and not x['done'] for x in D()['shop'])
 
